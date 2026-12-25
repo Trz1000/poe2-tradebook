@@ -13,10 +13,8 @@
   import { getSortedChildren } from "@/lib/services/bookmark-folder-tree";
   import {
     bulkUpsertImported,
-    createFolder,
-    deleteFolderCascade
+    createFolder
   } from "@/lib/services/bookmarks";
-  import { cancelPendingDeletesForFolders } from "@/lib/services/pending-deletes";
   import { parseImportPayload } from "@/lib/services/backup-service";
   import { bulkImportPinnedItems } from "@/lib/services/pinned-items";
   import { updateSettings } from "@/lib/services/settings";
@@ -71,8 +69,8 @@
   let importOpen = $state(false);
   let importText = $state("");
   let editingFolderId = $state<string | null>(null);
+  let editingTradeId = $state<string | null>(null);
   let dragState = $state<DragPayload | null>(null);
-  let confirmDelete = $state<FolderModel | null>(null);
   let confirmOpenAll = $state<BookmarkTrade[] | null>(null);
   let uniquesMap = $state<Map<string, string> | null>(null);
   let nowMs = $state(Date.now());
@@ -111,6 +109,12 @@
   const filterResult = $derived(
     filterBookmarks(folders, trades, pins, filterOpen ? filterQuery : "", showArchived)
   );
+
+  $effect(() => {
+    if (editingTradeId && !filterResult.visibleTradeIds.has(editingTradeId)) {
+      editingTradeId = null;
+    }
+  });
 
   const rootFolders = $derived(
     getSortedChildren(folders, null, showArchived).filter((f) =>
@@ -195,7 +199,7 @@
     const created = await createFolder({ title: t("folder.defaultName"), version: "poe2" });
     if (created) {
       persistExpanded({ ...expandedMap, [created.id]: true });
-      editingFolderId = created.id;
+      ctx.setEditingFolderId(created.id);
     }
   }
 
@@ -217,14 +221,6 @@
     }
   }
 
-  async function confirmDeleteFolder() {
-    const target = confirmDelete;
-    confirmDelete = null;
-    if (!target) return;
-    const removedFolderIds = await deleteFolderCascade(target.id);
-    await cancelPendingDeletesForFolders(removedFolderIds);
-  }
-
   const ctx: BookmarksContext = {
     getSettings: () => settings,
     getAllFolders: () => folders,
@@ -240,11 +236,18 @@
     getNowMs: () => nowMs,
     getUniquesMap: () => uniquesMap,
     getEditingFolderId: () => editingFolderId,
-    setEditingFolderId: (id) => (editingFolderId = id),
+    setEditingFolderId: (id) => {
+      editingFolderId = id;
+      if (id !== null) editingTradeId = null;
+    },
+    getEditingTradeId: () => editingTradeId,
+    setEditingTradeId: (id) => {
+      editingTradeId = id;
+      if (id !== null) editingFolderId = null;
+    },
     getDragState: () => dragState,
     setDragState: (p) => (dragState = p),
     toggleFolderExpanded,
-    requestDeleteFolder: (f) => (confirmDelete = f),
     suggestTradeTitle: () => suggestTradeTitle(),
     navigateTrade,
     openFolderTrades
@@ -395,17 +398,6 @@
     {/if}
   </div>
 </div>
-
-<ConfirmDialog
-  open={confirmDelete !== null}
-  title={t("folder.deleteConfirmTitle")}
-  body={t("folder.deleteConfirmBody", { title: confirmDelete?.title ?? "" })}
-  confirmLabel={t("folder.delete")}
-  cancelLabel={t("bookmarks.importCancel")}
-  danger={true}
-  onconfirm={() => void confirmDeleteFolder()}
-  oncancel={() => (confirmDelete = null)}
-/>
 
 <ConfirmDialog
   open={confirmOpenAll !== null}

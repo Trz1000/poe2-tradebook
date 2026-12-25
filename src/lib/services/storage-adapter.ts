@@ -22,7 +22,11 @@ export function hasChromeRuntime(): boolean {
 }
 
 export function hasChromeStorage(): boolean {
-  return typeof chrome !== "undefined" && Boolean(chrome.storage?.local);
+  return typeof chrome !== "undefined" && Boolean(chrome.runtime?.id) && Boolean(chrome.storage?.local);
+}
+
+export function isExtensionContextInvalidated(): boolean {
+  return typeof chrome !== "undefined" && Boolean(chrome.storage?.local) && !chrome.runtime?.id;
 }
 
 export function clonePlain<T>(value: T): T {
@@ -91,6 +95,7 @@ export function createMemoryStorage(): {
   return { area, data };
 }
 
+// NEVER rename existing `ptb:*` keys without adding a migration.
 export const STORAGE_KEYS = {
   settings: "ptb:settings",
   pendingDeletes: "ptb:pending-deletes",

@@ -8,11 +8,14 @@ import type {
 import { BookmarkSyncEngine, generateEntityId } from "./bookmark-sync-engine";
 import { canCreateSubfolder, canNestFolder, getDescendantIds } from "./bookmark-folder-tree";
 import { sanitizeIconUrl } from "./item-icon-matcher";
+import { pushFlash } from "./flash";
+import { t } from "../i18n/en";
 import {
   STORAGE_KEYS,
   clonePlain,
   getChromeStorage,
   hasChromeStorage,
+  isExtensionContextInvalidated,
   safeSendMessage
 } from "./storage-adapter";
 
@@ -70,14 +73,13 @@ function ensureListeners() {
       const hasOplog = Object.keys(changes).some((k) => k.startsWith(STORAGE_KEYS.oplogPrefix));
       if (hasOplog) {
         const eng = getEngine();
-        void eng.loadMergedSnapshot().then(async (next) => {
+        void loadMergedViaBackground(eng).then(async (next) => {
           snapshot = next;
           emit();
-          const migrated = await eng.migrateLegacyCategories();
+          const migrated = await migrateCategoriesViaBackground(eng);
           if (migrated) {
             snapshot = migrated;
             emit();
-            requestBackgroundSyncFlush();
           }
         });
       }
@@ -89,6 +91,78 @@ function requestBackgroundSyncFlush() {
   void safeSendMessage({ type: "sync:schedule-flush" });
 }
 
+type BookmarkOpInput = {
+  entityType: "folder" | "trade";
+  entityId: string;
+  kind: "upsert" | "delete";
+  payload?: BookmarkFolder | BookmarkTrade;
+};
+
+function isValidSnapshot(raw: unknown): raw is BookmarkSnapshot {
+  return (
+    Boolean(raw) &&
+    typeof raw === "object" &&
+    Array.isArray((raw as BookmarkSnapshot).folders) &&
+    Array.isArray((raw as BookmarkSnapshot).trades)
+  );
+}
+
+async function commitBookmarkOps(ops: BookmarkOpInput[]): Promise<boolean> {
+  if (isExtensionContextInvalidated()) {
+    pushFlash(t("error.contextInvalidated"), "alert");
+    return false;
+  }
+  if (!hasChromeStorage()) return false;
+  const cleanOps = clonePlain(ops);
+  const res = await safeSendMessage<{ ok?: boolean; snapshot?: BookmarkSnapshot }>({
+    type: "bookmarks:record-ops",
+    ops: cleanOps
+  });
+  if (res?.ok && isValidSnapshot(res.snapshot)) {
+    snapshot = res.snapshot;
+    emit();
+    return true;
+  }
+  if (isExtensionContextInvalidated()) {
+    pushFlash(t("error.contextInvalidated"), "alert");
+    return false;
+  }
+  snapshot = await getEngine().recordOps(cleanOps);
+  emit();
+  requestBackgroundSyncFlush();
+  return true;
+}
+
+async function loadMergedViaBackground(eng: BookmarkSyncEngine): Promise<BookmarkSnapshot> {
+  const res = await safeSendMessage<{ ok?: boolean; snapshot?: BookmarkSnapshot }>({
+    type: "bookmarks:load-merged"
+  });
+  if (res?.ok && isValidSnapshot(res.snapshot)) {
+    return res.snapshot;
+  }
+  const merged = await eng.loadMergedSnapshot();
+  if (await eng.hasDirtyJournal()) {
+    requestBackgroundSyncFlush();
+  }
+  return merged;
+}
+
+async function migrateCategoriesViaBackground(
+  eng: BookmarkSyncEngine
+): Promise<BookmarkSnapshot | null> {
+  const res = await safeSendMessage<{ ok?: boolean; snapshot?: BookmarkSnapshot | null }>({
+    type: "bookmarks:migrate-legacy-categories"
+  });
+  if (res?.ok && "snapshot" in res) {
+    return isValidSnapshot(res.snapshot) ? res.snapshot : null;
+  }
+  const migrated = await eng.migrateLegacyCategories();
+  if (migrated) {
+    requestBackgroundSyncFlush();
+  }
+  return migrated;
+}
+
 export async function loadBookmarks(): Promise<BookmarkSnapshot> {
   ensureListeners();
   if (!hasChromeStorage()) return snapshot;
@@ -98,14 +172,13 @@ export async function loadBookmarks(): Promise<BookmarkSnapshot> {
   // Fast local render first, then merge remote sync
   snapshot = await eng.readLocalSnapshot();
   emit();
-  const merged = await eng.loadMergedSnapshot();
+  const merged = await loadMergedViaBackground(eng);
   snapshot = merged;
   emit();
-  const migrated = await eng.migrateLegacyCategories();
+  const migrated = await migrateCategoriesViaBackground(eng);
   if (migrated) {
     snapshot = migrated;
     emit();
-    requestBackgroundSyncFlush();
   }
   return snapshot;
 }
@@ -133,6 +206,9 @@ export async function forceSyncNow(): Promise<number | null> {
   const res = await safeSendMessage<{ ok?: boolean; syncedAt?: number | null }>({
     type: "sync:flush-now"
   });
+  if (res && res.ok === false) {
+    throw new Error("Chrome Sync flush failed");
+  }
   if (res?.ok) {
     if (typeof res.syncedAt === "number") {
       lastSyncAt = res.syncedAt;
@@ -172,12 +248,10 @@ export async function createFolder(params: {
     createdAt: now,
     updatedAt: now
   };
-  snapshot = await getEngine().recordOps([
+  const committed = await commitBookmarkOps([
     { entityType: "folder", entityId: folder.id, kind: "upsert", payload: folder }
   ]);
-  emit();
-  requestBackgroundSyncFlush();
-  return folder;
+  return committed ? folder : null;
 }
 
 export async function updateFolder(
@@ -190,12 +264,7 @@ export async function updateFolder(
     if (!canNestFolder(snapshot.folders, folderId, patch.parentId)) return null;
   }
   const now = Date.now();
-  const ops: Array<{
-    entityType: "folder" | "trade";
-    entityId: string;
-    kind: "upsert";
-    payload: BookmarkFolder | BookmarkTrade;
-  }> = [];
+  const ops: BookmarkOpInput[] = [];
 
   const cleanPatch = clonePlain(patch);
   if ("icon" in cleanPatch) {
@@ -233,10 +302,8 @@ export async function updateFolder(
     }
   }
 
-  snapshot = await getEngine().recordOps(ops);
-  emit();
-  requestBackgroundSyncFlush();
-  return updated;
+  const committed = await commitBookmarkOps(ops);
+  return committed ? updated : null;
 }
 
 export async function deleteFolderCascade(folderId: string): Promise<string[]> {
@@ -259,10 +326,8 @@ export async function deleteFolderCascade(folderId: string): Promise<string[]> {
     }))
   ];
 
-  snapshot = await getEngine().recordOps(ops);
-  emit();
-  requestBackgroundSyncFlush();
-  return [...allFolderIds];
+  const committed = await commitBookmarkOps(ops);
+  return committed ? [...allFolderIds] : [];
 }
 
 export async function duplicateFolder(folderId: string): Promise<BookmarkFolder | null> {
@@ -273,12 +338,7 @@ export async function duplicateFolder(folderId: string): Promise<BookmarkFolder 
   const maxOrder = siblings.reduce((m, f) => Math.max(m, f.order), -1);
 
   const folderIdMap = new Map<string, string>();
-  const ops: Array<{
-    entityType: "folder" | "trade";
-    entityId: string;
-    kind: "upsert";
-    payload: BookmarkFolder | BookmarkTrade;
-  }> = [];
+  const ops: BookmarkOpInput[] = [];
 
   const newRootId = generateEntityId("fld");
   folderIdMap.set(src.id, newRootId);
@@ -331,17 +391,15 @@ export async function duplicateFolder(folderId: string): Promise<BookmarkFolder 
     ops.push({ entityType: "trade", entityId: nt.id, kind: "upsert", payload: nt });
   }
 
-  snapshot = await getEngine().recordOps(ops);
-  emit();
-  requestBackgroundSyncFlush();
-  return newRoot;
+  const committed = await commitBookmarkOps(ops);
+  return committed ? newRoot : null;
 }
 
 export async function createTrade(params: {
   folderId: string;
   title: string;
   location: TradeLocation;
-}): Promise<BookmarkTrade> {
+}): Promise<BookmarkTrade | null> {
   const now = Date.now();
   const siblings = snapshot.trades.filter((t) => t.folderId === params.folderId);
   const maxOrder = siblings.reduce((m, t) => Math.max(m, t.order), -1);
@@ -356,12 +414,10 @@ export async function createTrade(params: {
     createdAt: now,
     updatedAt: now
   };
-  snapshot = await getEngine().recordOps([
+  const committed = await commitBookmarkOps([
     { entityType: "trade", entityId: trade.id, kind: "upsert", payload: trade }
   ]);
-  emit();
-  requestBackgroundSyncFlush();
-  return trade;
+  return committed ? trade : null;
 }
 
 export async function updateTrade(
@@ -375,12 +431,10 @@ export async function updateTrade(
     ...clonePlain(patch),
     updatedAt: Date.now()
   };
-  snapshot = await getEngine().recordOps([
+  const committed = await commitBookmarkOps([
     { entityType: "trade", entityId: updated.id, kind: "upsert", payload: updated }
   ]);
-  emit();
-  requestBackgroundSyncFlush();
-  return updated;
+  return committed ? updated : null;
 }
 
 export async function duplicateTrade(tradeId: string): Promise<BookmarkTrade | null> {
@@ -394,11 +448,7 @@ export async function duplicateTrade(tradeId: string): Promise<BookmarkTrade | n
 }
 
 export async function deleteTradeImmediate(tradeId: string): Promise<void> {
-  snapshot = await getEngine().recordOps([
-    { entityType: "trade", entityId: tradeId, kind: "delete" }
-  ]);
-  emit();
-  requestBackgroundSyncFlush();
+  await commitBookmarkOps([{ entityType: "trade", entityId: tradeId, kind: "delete" }]);
 }
 
 export async function reorderFolders(orderedIds: string[], parentId: string | null): Promise<void> {
@@ -416,9 +466,7 @@ export async function reorderFolders(orderedIds: string[], parentId: string | nu
     })
     .filter((op): op is NonNullable<typeof op> => op !== null);
   if (ops.length === 0) return;
-  snapshot = await getEngine().recordOps(ops);
-  emit();
-  requestBackgroundSyncFlush();
+  await commitBookmarkOps(ops);
 }
 
 export async function reorderTrades(orderedIds: string[], folderId: string): Promise<void> {
@@ -436,9 +484,7 @@ export async function reorderTrades(orderedIds: string[], folderId: string): Pro
     })
     .filter((op): op is NonNullable<typeof op> => op !== null);
   if (ops.length === 0) return;
-  snapshot = await getEngine().recordOps(ops);
-  emit();
-  requestBackgroundSyncFlush();
+  await commitBookmarkOps(ops);
 }
 
 export async function bulkUpsertImported(
@@ -464,7 +510,5 @@ export async function bulkUpsertImported(
     }))
   ];
   if (ops.length === 0) return;
-  snapshot = await getEngine().recordOps(ops);
-  emit();
-  requestBackgroundSyncFlush();
+  await commitBookmarkOps(ops);
 }

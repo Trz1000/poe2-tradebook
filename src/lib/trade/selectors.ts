@@ -15,5 +15,5 @@ export const SELECTORS = {
   itemSkillList: ".item-popup__skill-list, .item-popup__property--skill, .grantedSkills",
   priceContainer: ".price, .item-popup__price",
   multiselectInput: ".multiselect input.multiselect__input",
-  liveSearchStatusBtn: ".livesearch-btn, .search-bar button.livesearch, button[data-livesearch]"
+  liveSearchStatusBtn: ".livesearch-btn, .search-bar button.livesearch, .search-bar a.livesearch, button[data-livesearch], a[data-livesearch]"
 } as const;

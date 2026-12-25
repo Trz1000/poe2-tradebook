@@ -416,4 +416,175 @@ describe("Bookmark Sync Engine (Single-Source CRDT Oplog)", () => {
     assert.equal("categoryId" in migrated.trades[0], false);
     assert.equal(await eng.migrateLegacyCategories(), null);
   });
+
+  it("persists remote updates, renames, and deletes when merged length equals journal length", async () => {
+    const local = createMemoryStorage();
+    const sync = createMemoryStorage();
+    const eng = new BookmarkSyncEngine({ local: local.area, sync: sync.area, now: () => 5000 });
+
+    const initialOps: SyncOp[] = [
+      {
+        id: "devA:1",
+        actorId: "devA",
+        clock: 100,
+        entityType: "folder",
+        entityId: "f1",
+        kind: "upsert",
+        payload: makeFolder("f1", "Old Name")
+      },
+      {
+        id: "devA:2",
+        actorId: "devA",
+        clock: 101,
+        entityType: "folder",
+        entityId: "f2",
+        kind: "upsert",
+        payload: makeFolder("f2", "To Delete")
+      }
+    ];
+    await local.area.set({
+      [STORAGE_KEYS.repoActorId]: "devA",
+      [STORAGE_KEYS.repoJournal]: { actorId: "devA", lastClock: 101, ops: initialOps, dirty: false }
+    });
+
+    // Same count (2 entities), one renamed and one deleted remotely
+    const remoteOps: SyncOp[] = [
+      {
+        id: "devB:1",
+        actorId: "devB",
+        clock: 200,
+        entityType: "folder",
+        entityId: "f1",
+        kind: "upsert",
+        payload: makeFolder("f1", "Renamed Remotely")
+      },
+      {
+        id: "devB:2",
+        actorId: "devB",
+        clock: 201,
+        entityType: "folder",
+        entityId: "f2",
+        kind: "delete"
+      }
+    ];
+    await sync.area.set({
+      "ptb:oplog:devB:manifest": { actorId: "devB", chunkCount: 1, updatedAt: 201 },
+      "ptb:oplog:devB:0": remoteOps
+    });
+
+    const merged = await eng.loadMergedSnapshot();
+    assert.equal(merged.folders.length, 1);
+    assert.equal(merged.folders[0].title, "Renamed Remotely");
+
+    // Must be durably persisted to local even though ops.length stayed 2
+    const persisted = await eng.readLocalSnapshot();
+    assert.equal(persisted.folders.length, 1);
+    assert.equal(persisted.folders[0].title, "Renamed Remotely");
+  });
+
+  it("preserves concurrent local recordOps arriving mid-flight during flushToSync", async () => {
+    const local = createMemoryStorage();
+    const sync = createMemoryStorage();
+
+    let clock = 1000;
+    const writer = new BookmarkSyncEngine({ local: local.area, sync: sync.area, now: () => clock++ });
+
+    let injectedConcurrent = false;
+    const racingSync = {
+      ...sync.area,
+      async set(items: Record<string, unknown>) {
+        if (!injectedConcurrent) {
+          injectedConcurrent = true;
+          // Simulate another tab/context writing to local storage while sync.set is in flight
+          await writer.recordOps([
+            {
+              entityType: "folder",
+              entityId: "f_concurrent",
+              kind: "upsert",
+              payload: makeFolder("f_concurrent", "Concurrent Folder")
+            }
+          ]);
+        }
+        return sync.area.set(items);
+      }
+    };
+
+    const flusher = new BookmarkSyncEngine({ local: local.area, sync: racingSync, now: () => clock++ });
+    await flusher.recordOps([
+      { entityType: "folder", entityId: "f_initial", kind: "upsert", payload: makeFolder("f_initial", "Initial") }
+    ]);
+
+    const firstFlush = await flusher.flushToSync();
+    assert.equal(firstFlush.flushed, true);
+    assert.equal(firstFlush.hasPendingDirty, true);
+    assert.equal(await flusher.hasDirtyJournal(), true);
+
+    const localSnap = await flusher.readLocalSnapshot();
+    assert.deepEqual(
+      localSnap.folders.map((f) => f.id).sort(),
+      ["f_concurrent", "f_initial"]
+    );
+
+    const secondFlush = await flusher.flushToSync();
+    assert.equal(secondFlush.flushed, true);
+    assert.equal(secondFlush.hasPendingDirty, false);
+    assert.equal(await flusher.hasDirtyJournal(), false);
+
+    // Verify a fresh device sees both folders from Chrome Sync
+    const freshLocal = createMemoryStorage();
+    const devB = new BookmarkSyncEngine({ local: freshLocal.area, sync: sync.area, now: () => 9000 });
+    const syncedSnap = await devB.loadMergedSnapshot();
+    assert.deepEqual(
+      syncedSnap.folders.map((f) => f.id).sort(),
+      ["f_concurrent", "f_initial"]
+    );
+  });
+
+  it("atomically cascades folder deletion across descendants and trades, and no-ops when missing", async () => {
+    const local = createMemoryStorage();
+    const sync = createMemoryStorage();
+    let clock = 2000;
+    const eng = new BookmarkSyncEngine({ local: local.area, sync: sync.area, now: () => clock++ });
+
+    const makeTrade = (id: string, folderId: string, title: string): BookmarkTrade => ({
+      id,
+      folderId,
+      title,
+      location: { version: "poe2", type: "search", league: "Standard", slug: `slug_${id}` },
+      order: 0,
+      completedAt: null,
+      archivedAt: null,
+      createdAt: 1000,
+      updatedAt: 1000
+    });
+
+    await eng.recordOps([
+      { entityType: "folder", entityId: "f_root", kind: "upsert", payload: makeFolder("f_root", "Root", null, 0) },
+      { entityType: "folder", entityId: "f_child", kind: "upsert", payload: makeFolder("f_child", "Child", "f_root", 0) },
+      { entityType: "folder", entityId: "f_grand", kind: "upsert", payload: makeFolder("f_grand", "Grand", "f_child", 0) },
+      { entityType: "folder", entityId: "f_sibling", kind: "upsert", payload: makeFolder("f_sibling", "Sibling", null, 1) },
+      { entityType: "trade", entityId: "t_root", kind: "upsert", payload: makeTrade("t_root", "f_root", "Root Trade") },
+      { entityType: "trade", entityId: "t_child", kind: "upsert", payload: makeTrade("t_child", "f_child", "Child Trade") },
+      { entityType: "trade", entityId: "t_grand", kind: "upsert", payload: makeTrade("t_grand", "f_grand", "Grand Trade") },
+      { entityType: "trade", entityId: "t_sibling", kind: "upsert", payload: makeTrade("t_sibling", "f_sibling", "Sibling Trade") }
+    ]);
+    await eng.flushToSync();
+    assert.equal(await eng.hasDirtyJournal(), false);
+
+    const cascade = await eng.deleteFolderCascade("f_root");
+    assert.deepEqual(cascade.removedFolderIds.sort(), ["f_child", "f_grand", "f_root"]);
+    assert.deepEqual(cascade.snapshot.folders.map((f) => f.id), ["f_sibling"]);
+    assert.deepEqual(cascade.snapshot.trades.map((t) => t.id), ["t_sibling"]);
+    assert.equal(await eng.hasDirtyJournal(), true);
+
+    await eng.flushToSync();
+    assert.equal(await eng.hasDirtyJournal(), false);
+
+    // Repeating on an already deleted / missing folder is a clean non-dirty no-op
+    const noop = await eng.deleteFolderCascade("f_root");
+    assert.deepEqual(noop.removedFolderIds, []);
+    assert.deepEqual(noop.snapshot.folders.map((f) => f.id), ["f_sibling"]);
+    assert.deepEqual(noop.snapshot.trades.map((t) => t.id), ["t_sibling"]);
+    assert.equal(await eng.hasDirtyJournal(), false);
+  });
 });

@@ -13,7 +13,7 @@ const AUTO_SCROLL_EDGE_PX = 52;
 const AUTO_SCROLL_MAX_SPEED = 14;
 
 const IGNORE_MUTATION_SELECTOR =
-  "#poe2-tradebook-sidebar-root, .el-root, .el-portal-menu, .el-toast-container, .el-row-action, .el-affix-actions, .el-equiv-price, .el-legacy-hint, .el-stat-drag-handle, .el-stat-drag-ghost, .el-stat-drop-indicator, .multiselect";
+  "#poe2-tradebook-sidebar-root, .el-root, .el-portal-menu, .el-affix-pill, .el-toast-container, .el-row-action, .el-affix-actions, .el-equiv-price, .el-legacy-hint, .el-stat-drag-handle, .el-stat-drag-ghost, .el-stat-drop-indicator, .multiselect";
 
 const INTERACTIVE_SELECTOR =
   'input, textarea, select, option, button, a, label, [contenteditable="true"], .multiselect, .remove-btn, .toggle-btn';

@@ -35,7 +35,15 @@ import {
   removeEquivalentPriceBadges,
   renderEquivalentPriceBadge
 } from "./equivalent-pricing";
-import { buildPinnedItemSearchSlug, stripQualityPrefix } from "./pinned-item-query";
+import { buildPinnedItemSearchSlug } from "./pinned-item-query";
+import {
+  buildPoedbUrl,
+  getItemTitleFromRow,
+  resolvePoedbLookupName,
+  resolvePoedbUrl
+} from "./poedb-link";
+
+export { buildPoedbUrl, resolvePoedbLookupName, resolvePoedbUrl };
 
 function normalizeSvg(raw: string): string {
   return raw
@@ -51,40 +59,6 @@ const SVGS = {
   pinOff: normalizeSvg(PinOff),
   poedb: normalizeSvg(Database)
 };
-
-function makeSlugForSite(name: string): string {
-  return encodeURIComponent(
-    name
-      .trim()
-      .replace(/['’]/g, "")
-      .replace(/\s+/g, "_")
-  );
-}
-
-export function resolvePoedbLookupName(row: HTMLElement): string {
-  const popup = row.querySelector(".item-popup, .itemPopupContainer") ?? row;
-  const { rarity } = detectRarity(popup);
-  const titleMeta = getItemTitleFromRow(row);
-  const raw =
-    rarity.toLowerCase() === "unique"
-      ? titleMeta.name || titleMeta.baseType || titleMeta.typeLine
-      : titleMeta.baseType || titleMeta.typeLine || titleMeta.name;
-  return stripQualityPrefix(raw);
-}
-
-export function buildPoedbUrl(name: string): string {
-  return `https://poe2db.tw/us/${makeSlugForSite(name)}`;
-}
-
-function getItemTitleFromRow(row: HTMLElement): { name: string; baseType: string; typeLine: string } {
-  const lines = Array.from(row.querySelectorAll<HTMLElement>(".item-popup__header-line, .itemHeader .itemName"))
-    .map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim())
-    .filter(Boolean);
-  if (lines.length >= 2) {
-    return { name: lines[0], baseType: lines[1], typeLine: lines[1] };
-  }
-  return { name: "", baseType: lines[0] ?? "", typeLine: lines[0] ?? "" };
-}
 
 function setActionTooltip(btn: HTMLButtonElement, label: string): void {
   if (btn.dataset.elTooltip !== label) {
@@ -112,7 +86,7 @@ function isExtensionOrFormMutation(m: MutationRecord): boolean {
   if (!el) return true;
   return Boolean(
     el.closest(
-      "#poe2-tradebook-sidebar-root, .el-root, .el-portal-menu, .el-toast-container, .el-row-action, .el-affix-actions, .el-equiv-price, .el-legacy-hint, .el-stat-drag-handle, .el-stat-drag-ghost, .el-stat-drop-indicator, .search-bar, .multiselect"
+      "#poe2-tradebook-sidebar-root, .el-root, .el-portal-menu, .el-affix-pill, .el-toast-container, .el-row-action, .el-affix-actions, .el-equiv-price, .el-legacy-hint, .el-stat-drag-handle, .el-stat-drag-ghost, .el-stat-drop-indicator, .search-bar, .multiselect"
     )
   );
 }
@@ -573,9 +547,9 @@ export class ResultActionsCoordinator {
     // 3) Clean up any stray Wiki button & manage optional PoeDB button
     left.querySelector<HTMLButtonElement>(".el-row-action--wiki")?.remove();
 
-    const poedbLookupName = settings.showPoedbButton ? resolvePoedbLookupName(row) : "";
+    const poedbUrl = settings.showPoedbButton ? resolvePoedbUrl(row) : "";
     const existingPoedb = left.querySelector<HTMLButtonElement>(".el-row-action--poedb");
-    if (settings.showPoedbButton && poedbLookupName) {
+    if (settings.showPoedbButton && poedbUrl) {
       if (!existingPoedb) {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -585,9 +559,9 @@ export class ResultActionsCoordinator {
         btn.addEventListener("click", (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
-          const currentName = resolvePoedbLookupName(row);
-          if (!currentName) return;
-          window.open(buildPoedbUrl(currentName), "_blank", "noopener,noreferrer");
+          const currentUrl = resolvePoedbUrl(row);
+          if (!currentUrl) return;
+          window.open(currentUrl, "_blank", "noopener,noreferrer");
         });
         left.appendChild(btn);
       }

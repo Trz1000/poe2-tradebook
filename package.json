@@ -1,6 +1,6 @@
 {
   "name": "poe2-tradebook",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Dark-obsidian companion sidebar and trade tools for Path of Exile 2 Trade.",
   "author": "Trz1000",
@@ -24,6 +24,7 @@
     "test": "node scripts/run-tests.mjs",
     "verify:build": "node scripts/verify-build.cjs chrome-mv3",
     "release": "node scripts/package-release.cjs",
+    "ship": "node scripts/package-release.cjs --push",
     "icons:fetch": "python -B scripts/fetch-poe2-icons.py"
   },
   "dependencies": {

@@ -28,6 +28,27 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Verify version consistency
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          node -e '
+            const fs = require("node:fs");
+            const tagVersion = process.argv[1];
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            if (pkg.version !== tagVersion) {
+              console.error(`Tag version (${tagVersion}) does not match package.json version (${pkg.version}).`);
+              process.exit(1);
+            }
+            const whatsNew = fs.readFileSync("src/lib/whats-new.ts", "utf8");
+            const match = whatsNew.match(/export const CURRENT_VERSION = "([^"]*)";/);
+            if (!match || match[1] !== pkg.version) {
+              console.error(`src/lib/whats-new.ts CURRENT_VERSION (${match ? match[1] : "missing"}) does not match package.json version (${pkg.version}).`);
+              process.exit(1);
+            }
+            console.log(`Version consistency verified: v${pkg.version}`);
+          ' "$VERSION"
+
       - name: Typecheck
         run: pnpm run typecheck
 
@@ -46,8 +67,23 @@ jobs:
           cd build/chrome-mv3
           zip -r "$GITHUB_WORKSPACE/releases/poe2-tradebook-${{ github.ref_name }}-chrome.zip" .
 
+      - name: Extract changelog release notes
+        id: notes
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+          node scripts/package-release.cjs --extract-notes "$VERSION" > "$NOTES_FILE"
+          if [ -s "$NOTES_FILE" ]; then
+            echo "body_path=$NOTES_FILE" >> "$GITHUB_OUTPUT"
+          else
+            rm -f "$NOTES_FILE"
+            echo "body_path=" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          body_path: ${{ steps.notes.outputs.body_path }}
           generate_release_notes: true
           files: releases/poe2-tradebook-${{ github.ref_name }}-chrome.zip

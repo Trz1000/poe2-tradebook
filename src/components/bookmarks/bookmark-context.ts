@@ -30,11 +30,20 @@ export interface BookmarksContext {
   getUniquesMap: () => Map<string, string> | null;
   getEditingFolderId: () => string | null;
   setEditingFolderId: (id: string | null) => void;
+  getEditingTradeId: () => string | null;
+  setEditingTradeId: (id: string | null) => void;
   getDragState: () => DragPayload | null;
   setDragState: (payload: DragPayload | null) => void;
   toggleFolderExpanded: (folderId: string) => void;
-  requestDeleteFolder: (folder: BookmarkFolder) => void;
   suggestTradeTitle: () => Promise<string>;
   navigateTrade: (trade: BookmarkTrade, newTab: boolean) => void;
   openFolderTrades: (folderId: string) => void;
+}
+
+export function focusAndSelect(node: HTMLInputElement): void {
+  queueMicrotask(() => {
+    if (!node.isConnected) return;
+    node.focus();
+    node.select();
+  });
 }

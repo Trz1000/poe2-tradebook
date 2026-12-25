@@ -1,7 +1,7 @@
 import { defineContentScript } from "wxt/utils/define-content-script";
 import "@/lib/styles/affix-controls.css";
 import { installAutoFuzzyListener } from "@/lib/features/auto-fuzzy";
-import { installAffixControlsObserver } from "@/lib/features/affix-controls";
+import { installAffixControls } from "@/lib/features/affix-controls";
 import { installStatFilterDragDrop } from "@/lib/features/stat-filter-dnd";
 import {
   readResultItemFromVue,
@@ -59,11 +59,13 @@ export default defineContentScript({
       );
     });
 
+    window.dispatchEvent(new CustomEvent("ptb:bridge-ready"));
+
     // 3) Auto Fuzzy ("~") multiselect input handler
     installAutoFuzzyListener();
 
-    // 4) PoE 2 affix + / - right-gutter controls
-    installAffixControlsObserver();
+    // 4) PoE 2 affix right-click mini pill & Alt+Click / Alt+Shift+Click shortcuts
+    installAffixControls();
 
     // 5) Drag-and-drop stat filters between/within stat groups
     installStatFilterDragDrop();

@@ -82,13 +82,13 @@ export interface BookmarkSnapshot {
   trades: BookmarkTrade[];
 }
 
-export type PendingDeleteKind = "bookmark-trade" | "pinned-item";
+export type PendingDeleteKind = "bookmark-folder" | "bookmark-trade" | "pinned-item";
 
 export interface PendingDeleteEntry {
   id: string; // deterministic: `${kind}:${scopeId}:${itemId}`
   kind: PendingDeleteKind;
-  scopeId: string; // folderId or GameVersion ("poe2")
-  itemId: string; // tradeId or pinId
+  scopeId: string; // GameVersion ("poe2") for folders/pins, or folderId for trades
+  itemId: string; // folderId, tradeId, or pinId
   title: string;
   startedAt: number;
   expiresAt: number;

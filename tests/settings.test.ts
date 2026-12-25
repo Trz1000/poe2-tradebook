@@ -15,6 +15,7 @@ import { shouldAutoFuzzyInput } from "@/lib/features/auto-fuzzy";
 import {
   buildPoedbUrl,
   resolvePoedbLookupName,
+  resolvePoedbUrl,
   ResultActionsCoordinator
 } from "@/lib/features/result-actions";
 import {
@@ -242,12 +243,21 @@ describe("Settings store, result actions & sync guards", () => {
       </html>
     `);
     const prevDoc = globalThis.document;
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    const openedUrls: string[] = [];
     (globalThis as unknown as { document: Document }).document = document;
+    (globalThis as unknown as { window: { open: (url: string) => void } }).window = {
+      open: (url: string) => {
+        openedUrls.push(url);
+      }
+    };
     try {
       const rareRow = document.querySelector<HTMLElement>("#rare-row")!;
       const uniqueRow = document.querySelector<HTMLElement>("#unique-row")!;
       assert.equal(resolvePoedbLookupName(rareRow), "Heavy Belt");
       assert.equal(resolvePoedbLookupName(uniqueRow), "Mageblood");
+      assert.equal(resolvePoedbUrl(rareRow), "https://poe2db.tw/us/Belts#ModifiersCalc");
+      assert.equal(resolvePoedbUrl(uniqueRow), "https://poe2db.tw/us/Mageblood");
       assert.equal(buildPoedbUrl("Heavy Belt"), "https://poe2db.tw/us/Heavy_Belt");
       assert.equal(buildPoedbUrl("Atziri's Disdain"), "https://poe2db.tw/us/Atziris_Disdain");
 
@@ -262,7 +272,10 @@ describe("Settings store, result actions & sync guards", () => {
       });
 
       assert.equal(rareRow.querySelector(".el-row-action--wiki"), null);
-      assert.ok(rareRow.querySelector(".el-row-action--poedb"));
+      const rarePoedbBtn = rareRow.querySelector<HTMLButtonElement>(".el-row-action--poedb");
+      assert.ok(rarePoedbBtn);
+      rarePoedbBtn.click();
+      assert.deepEqual(openedUrls, ["https://poe2db.tw/us/Belts#ModifiersCalc"]);
       assert.equal(rareRow.querySelector(".el-equiv-price"), null);
       assert.equal(rareRow.querySelector(".el-legacy-hint"), null);
 
@@ -286,8 +299,16 @@ describe("Settings store, result actions & sync guards", () => {
       // Non-hidden native copy button remains visible when showPoe2CopyButton is OFF
       coordinator.decorateRow(uniqueRow, {
         ...DEFAULT_SETTINGS,
-        showPoe2CopyButton: false
+        showPoe2CopyButton: false,
+        showPoedbButton: true
       });
+      const uniquePoedbBtn = uniqueRow.querySelector<HTMLButtonElement>(".el-row-action--poedb");
+      assert.ok(uniquePoedbBtn);
+      uniquePoedbBtn.click();
+      assert.deepEqual(openedUrls, [
+        "https://poe2db.tw/us/Belts#ModifiersCalc",
+        "https://poe2db.tw/us/Mageblood"
+      ]);
       const uniqueCopy = uniqueRow.querySelector<HTMLButtonElement>("button.copy")!;
       assert.equal(uniqueCopy.classList.contains("el-copy-enabled"), false);
       assert.equal(uniqueCopy.hasAttribute("hidden"), false);
@@ -295,6 +316,7 @@ describe("Settings store, result actions & sync guards", () => {
       assert.equal(uniqueCopy.style.display, "");
     } finally {
       (globalThis as unknown as { document: Document | undefined }).document = prevDoc;
+      (globalThis as unknown as { window: unknown }).window = prevWindow;
     }
   });
 
@@ -369,6 +391,7 @@ describe("Settings store, result actions & sync guards", () => {
         title: "Saved",
         location: proxiedLoc
       });
+      assert.ok(trade);
       const updated = await updateTrade(trade.id, wrapProxy({ title: "Updated", location: proxiedLoc }));
       assert.equal(updated?.title, "Updated");
 
@@ -430,5 +453,49 @@ describe("Settings store, result actions & sync guards", () => {
     const localSnap = await engine.readLocalSnapshot();
     assert.equal(localSnap.folders.length, 2, "Remote op must be persisted into local journal");
     assert.ok(localSnap.folders.some((f) => f.id === "fld_remote"));
+  });
+
+  it("forceSyncNow throws when background returns ok: false without falling back to local sync", async () => {
+    const local = createMemoryStorage();
+    const sync = createMemoryStorage();
+    let syncGetCalls = 0;
+    let syncSetCalls = 0;
+    const prevChrome = (globalThis as unknown as { chrome?: unknown }).chrome;
+
+    (globalThis as unknown as { chrome: unknown }).chrome = {
+      storage: {
+        local: local.area,
+        sync: {
+          async get(keys?: string | string[] | Record<string, unknown> | null) {
+            syncGetCalls += 1;
+            return sync.area.get(keys);
+          },
+          async set(items: Record<string, unknown>) {
+            syncSetCalls += 1;
+            return sync.area.set(items);
+          },
+          remove: (keys: string | string[]) => sync.area.remove(keys)
+        }
+      },
+      runtime: {
+        id: "test-ext",
+        lastError: null,
+        sendMessage(msg: Record<string, unknown>, cb: (res: unknown) => void) {
+          if (msg.type === "sync:flush-now") {
+            cb({ ok: false });
+            return;
+          }
+          cb({ ok: true });
+        }
+      }
+    };
+
+    try {
+      await assert.rejects(() => forceSyncNow(), /Chrome Sync flush failed/);
+      assert.equal(syncGetCalls, 0);
+      assert.equal(syncSetCalls, 0);
+    } finally {
+      (globalThis as unknown as { chrome: unknown }).chrome = prevChrome;
+    }
   });
 });

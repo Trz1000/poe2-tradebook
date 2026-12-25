@@ -914,4 +914,202 @@ describe("PoE 2 Vue Bridge (Vue 3 & Vue 2)", () => {
       assert.equal(moveStatFilterInVue({ fromGroup: 0.5, fromFilter: 0, toGroup: 0, toIndex: 0 }).ok, false);
     });
   });
+
+  it("applyDraftStatGroups moves active filters AND <-> NOT with splitOption and ignorePushFilters", () => {
+    const store = createVuexMockStore(
+      [
+        {
+          type: "and",
+          disabled: false,
+          filters: [
+            { id: "explicit.stat_100", disabled: false },
+            { id: "explicit.stat_200", value: { option: 133 }, disabled: false }
+          ]
+        }
+      ],
+      { splitOption: true, ignorePushFilters: true }
+    );
+
+    withDom(`<!doctype html><html><body><div id="trade"></div></body></html>`, {}, (document) => {
+      const root = document.getElementById("trade")! as Element & { __vue_app__?: unknown };
+      root.__vue_app__ = { config: { globalProperties: { $store: store } } };
+
+      // Move option stat AND -> NOT (creates NOT group via pushStatGroup + setStatFilter because ignorePushFilters is true)
+      const toNot = applyDraftStatGroups([
+        {
+          type: "and",
+          disabled: false,
+          filters: [{ id: "explicit.stat_100", disabled: false }]
+        },
+        {
+          type: "not",
+          disabled: false,
+          filters: [{ id: "explicit.stat_200|133", disabled: false }]
+        }
+      ]);
+      assert.equal(toNot.ok, true);
+      assert.deepEqual(store.getStats()[0].filters, [{ id: "explicit.stat_100", disabled: false }]);
+      assert.equal(store.getStats()[1].type, "not");
+      assert.deepEqual(store.getStats()[1].filters, [
+        { id: "explicit.stat_200", value: { option: 133 }, disabled: false }
+      ]);
+      assert.equal(store.commits[store.commits.length - 1].type, "setSearchDirty");
+
+      // Move NOT -> AND
+      const toAnd = applyDraftStatGroups([
+        {
+          type: "and",
+          disabled: false,
+          filters: [
+            { id: "explicit.stat_100", disabled: false },
+            { id: "explicit.stat_200|133", disabled: false }
+          ]
+        },
+        {
+          type: "not",
+          disabled: false,
+          filters: []
+        }
+      ]);
+      assert.equal(toAnd.ok, true);
+      assert.equal(store.getStats()[0].filters.length, 2);
+      assert.deepEqual(store.getStats()[0].filters[1], {
+        id: "explicit.stat_200",
+        value: { option: 133 },
+        disabled: false
+      });
+      assert.deepEqual(store.getStats()[1].filters, []);
+    });
+  });
+
+  it("applyDraftStatGroups removes via removeStatFilter, falls back to _withCommit splice, preserves disabled filters, and fails verify if removal fails", () => {
+    // 1) Uses removeStatFilter Vuex mutation when available and preserves disabled filters
+    const store = createVuexMockStore([
+      {
+        type: "and",
+        disabled: false,
+        filters: [
+          { id: "explicit.stat_1", disabled: false },
+          { id: "explicit.stat_2", disabled: true },
+          { id: "explicit.stat_3", disabled: false }
+        ]
+      }
+    ]);
+    store._mutations.removeStatFilter = [() => {}];
+    const origCommit = store.commit.bind(store);
+    store.commit = (type: string, payload?: unknown) => {
+      if (type === "removeStatFilter") {
+        store.commits.push({ type, payload });
+        const p = payload as { group: number; index: number };
+        store._withCommit(() => {
+          store.getStats()[p.group].filters.splice(p.index, 1);
+        });
+        return;
+      }
+      origCommit(type, payload);
+    };
+
+    withDom(`<!doctype html><html><body><div id="trade"></div></body></html>`, {}, (document) => {
+      const root = document.getElementById("trade")! as Element & { __vue_app__?: unknown };
+      root.__vue_app__ = { config: { globalProperties: { $store: store } } };
+
+      const res = applyDraftStatGroups([
+        {
+          type: "and",
+          disabled: false,
+          filters: [
+            { id: "explicit.stat_2", disabled: true },
+            { id: "explicit.stat_3", disabled: false }
+          ]
+        }
+      ]);
+      assert.equal(res.ok, true);
+      assert.deepEqual(store.commits[0], {
+        type: "removeStatFilter",
+        payload: { group: 0, index: 0 }
+      });
+      assert.equal(store.commits[1].type, "setSearchDirty");
+      assert.deepEqual(store.getStats()[0].filters, [
+        { id: "explicit.stat_2", disabled: true },
+        { id: "explicit.stat_3", disabled: false }
+      ]);
+    });
+
+    // 2) Fallback to _withCommit splice in strict mode when removeStatFilter is absent
+    const strictNoMut = createVuexMockStore(
+      [
+        {
+          type: "and",
+          disabled: false,
+          filters: [
+            { id: "explicit.stat_10", disabled: false },
+            { id: "explicit.stat_11", disabled: true }
+          ]
+        }
+      ],
+      { strict: true }
+    );
+    strictNoMut._mutations = {};
+    withDom(`<!doctype html><html><body><div id="trade"></div></body></html>`, {}, (document) => {
+      const root = document.getElementById("trade")! as Element & { __vue_app__?: unknown };
+      root.__vue_app__ = { config: { globalProperties: { $store: strictNoMut } } };
+
+      const res = applyDraftStatGroups([{ type: "and", disabled: false, filters: [] }]);
+      assert.equal(res.ok, true);
+      assert.deepEqual(strictNoMut.getStats()[0].filters, [
+        { id: "explicit.stat_11", disabled: true }
+      ]);
+    });
+
+    // 3) Fallback to _withCommit splice in strict mode when removeStatFilter throws or no-ops
+    for (const mode of ["throw", "noop"] as const) {
+      const strictBadMut = createVuexMockStore(
+        [
+          {
+            type: "and",
+            disabled: false,
+            filters: [{ id: "explicit.stat_20", disabled: false }]
+          }
+        ],
+        { strict: true }
+      );
+      strictBadMut._mutations.removeStatFilter = [() => {}];
+      strictBadMut.commit = (type: string, payload?: unknown) => {
+        strictBadMut.commits.push({ type, payload });
+        if (type === "removeStatFilter" && mode === "throw") {
+          throw new Error("boom");
+        }
+        // noop does nothing
+      };
+      withDom(`<!doctype html><html><body><div id="trade"></div></body></html>`, {}, (document) => {
+        const root = document.getElementById("trade")! as Element & { __vue_app__?: unknown };
+        root.__vue_app__ = { config: { globalProperties: { $store: strictBadMut } } };
+
+        const res = applyDraftStatGroups([{ type: "and", disabled: false, filters: [] }]);
+        assert.equal(res.ok, true);
+        assert.deepEqual(strictBadMut.getStats()[0].filters, []);
+      });
+    }
+
+    // 4) Verification fails if an unexpected active filter remains after apply
+    const stickyStats: StatGroup[] = [
+      {
+        type: "and",
+        disabled: false,
+        filters: [{ id: "explicit.stat_99", disabled: false }]
+      }
+    ];
+    stickyStats[0].filters.splice = () => [];
+    const stickyStore = {
+      state: { persistent: { stats: stickyStats } },
+      _mutations: {}
+    };
+    withDom(`<!doctype html><html><body><div id="trade"></div></body></html>`, {}, (document) => {
+      const root = document.getElementById("trade")! as Element & { __vue_app__?: unknown };
+      root.__vue_app__ = { config: { globalProperties: { $store: stickyStore } } };
+
+      const res = applyDraftStatGroups([{ type: "and", disabled: false, filters: [] }]);
+      assert.deepEqual(res, { ok: false, reason: "unavailable" });
+    });
+  });
 });

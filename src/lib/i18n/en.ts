@@ -51,9 +51,6 @@ export const EN_STRINGS = {
   "folder.archive": "Archive",
   "folder.restore": "Restore",
   "folder.delete": "Delete",
-  "folder.deleteConfirmTitle": "Delete folder?",
-  "folder.deleteConfirmBody":
-    'Permanently delete "{title}" and all nested subfolders and saved searches inside it?',
   "folder.exported": "Folder export copied to clipboard.",
   "folder.maxDepth": "Maximum folder nesting depth (3 levels) reached.",
   "folder.iconPickerTitle": "Choose icon",
@@ -103,6 +100,8 @@ export const EN_STRINGS = {
   "searchTools.status.complete": "Affix added to search form.",
   "searchTools.status.added": "Affix added to AND group.",
   "searchTools.status.excluded": "Affix excluded (NOT group).",
+  "searchTools.status.movedToAdd": "Affix moved from NOT to AND group.",
+  "searchTools.status.movedToExclude": "Affix moved from AND to NOT group.",
   "searchTools.status.duplicate": "That affix is already in the selected group.",
   "searchTools.status.duplicateAdd": "That affix is already in the AND group.",
   "searchTools.status.duplicateExclude": "That affix is already in the NOT group.",
@@ -193,7 +192,10 @@ export const EN_STRINGS = {
   // Popup
   "popup.openTrade": "Open PoE 2 Trade",
   "popup.quickToggles": "Quick toggles",
-  "popup.openHint": "The PoE2 TradeBook sidebar loads automatically on Path of Exile 2 Trade pages."
+  "popup.openHint": "The PoE2 TradeBook sidebar loads automatically on Path of Exile 2 Trade pages.",
+
+  // Errors
+  "error.contextInvalidated": "Extension was updated — refresh this tab to save changes."
 } as const;
 
 export type StringKey = keyof typeof EN_STRINGS;

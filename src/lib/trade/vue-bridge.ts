@@ -406,6 +406,37 @@ export function applyDraftStatGroups(nextGroups: StatGroup[]): { ok: boolean; re
       let groupComp: ReturnType<typeof findStatGroupComponent> | undefined;
       const nextFilters = nextGroup.filters ?? [];
 
+      for (let fi = targetGroup.filters.length - 1; fi >= 0; fi -= 1) {
+        if (fi >= targetGroup.filters.length) continue;
+        const existing = targetGroup.filters[fi];
+        if (!existing?.id || existing.disabled) continue;
+        if (hasMatchingActiveFilter(nextFilters, existing)) continue;
+
+        const beforeLen = targetGroup.filters.length;
+        let removed = false;
+        if (canCommit(store, "removeStatFilter")) {
+          try {
+            store.commit!("removeStatFilter", { group: gi, index: fi });
+            removed =
+              targetGroup.filters.length < beforeLen ||
+              !targetGroup.filters[fi] ||
+              Boolean(targetGroup.filters[fi].disabled) ||
+              !isSameStatFilter(targetGroup.filters[fi], existing);
+          } catch {
+            removed = false;
+          }
+        }
+
+        if (!removed) {
+          mutateWithCommit(store, () => {
+            if (fi < targetGroup.filters.length) {
+              targetGroup.filters.splice(fi, 1);
+            }
+          });
+        }
+        mutated = true;
+      }
+
       for (let fi = 0; fi < nextFilters.length; fi += 1) {
         const entry = nextFilters[fi];
         if (!entry?.id || entry.disabled) continue;
@@ -492,9 +523,16 @@ export function applyDraftStatGroups(nextGroups: StatGroup[]): { ok: boolean; re
       const nextGroup = nextGroups[gi];
       const verifiedGroup = verify.groups[gi];
       if (!verifiedGroup) return { ok: false, reason: "unavailable" };
-      for (const entry of nextGroup.filters ?? []) {
+      const nextFilters = nextGroup.filters ?? [];
+      for (const entry of nextFilters) {
         if (!entry?.id || entry.disabled) continue;
         if (!hasMatchingActiveFilter(verifiedGroup.filters, entry)) {
+          return { ok: false, reason: "unavailable" };
+        }
+      }
+      for (const existing of verifiedGroup.filters ?? []) {
+        if (!existing?.id || existing.disabled) continue;
+        if (!hasMatchingActiveFilter(nextFilters, existing)) {
           return { ok: false, reason: "unavailable" };
         }
       }

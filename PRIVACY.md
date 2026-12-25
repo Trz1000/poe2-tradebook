@@ -33,7 +33,7 @@ No cookies, credentials, saved bookmarks, or identifying profile information are
 ## Permissions Summary
 
 - **`storage`:** Saves bookmarks, folders, pinned items, the pending-delete undo queue, and preferences in `chrome.storage.local` and `chrome.storage.sync`.
-- **`alarms`:** Schedules durable background commits for the 5-second undo delete queue and Chrome Sync recovery flushes while the Manifest V3 service worker is idle.
+- **`alarms`:** Schedules durable background commits for the persistent undo delete queue (3s for saved searches/pinned items, 10s for folders) and Chrome Sync recovery flushes while the Manifest V3 service worker is idle.
 - **Site access:** Strictly limited to Path of Exile 2 Trade pages (`pathofexile.com/trade2` and `pathofexile2.com/trade`) and the single optional read-only API endpoint (`https://poe.ninja/poe2/api/economy/*`).
 
 ## Changes to This Policy

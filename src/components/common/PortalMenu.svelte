@@ -157,14 +157,13 @@
     border: 1px solid transparent;
     border-radius: var(--el-radius-xs);
     background: transparent;
-    color: var(--el-text-muted);
+    color: rgba(237, 231, 219, 0.62);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     flex-shrink: 0;
-    opacity: 0.48;
-    transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+    transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
   }
   .el-pm-trigger:hover,
   .el-pm-trigger.is-open,
@@ -172,8 +171,10 @@
     color: var(--el-gold-glow);
     background: var(--el-bg-hover);
     border-color: var(--el-border-gold);
-    opacity: 1;
     outline: none;
+  }
+  .el-pm-trigger:focus-visible {
+    box-shadow: var(--el-focus-ring);
   }
 
   :global(.el-portal-menu) {

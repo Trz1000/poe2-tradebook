@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { parseHTML } from "linkedom";
 import { detectLiveSearchStatus } from "@/lib/trade/dom";
-import { scanAndInjectAffixControls } from "@/lib/features/affix-controls";
+import { installAffixControls } from "@/lib/features/affix-controls";
 import {
   extractPinMetadataFromDom,
   ResultActionsCoordinator
@@ -38,10 +38,19 @@ describe("Trade Load Performance Guards", () => {
     // Compact toast disconnect alert IS still detected
     document.querySelector(".toast-message")!.textContent = "Live search disconnected";
     assert.equal(detectLiveSearchStatus(document), "disconnected");
+
+    // Compact toast disconnect alert also overrides /live URL fallback while still ignoring .search-bar.textContent
+    const liveUrl = "https://www.pathofexile.com/trade2/search/poe2/Standard/abc123/live";
+    assert.equal(detectLiveSearchStatus(document, liveUrl), "disconnected");
+    assert.equal(searchBarRead, false, "Must never read .search-bar.textContent with /live URL");
+
+    document.querySelector(".toast-message")!.textContent = "Item whisper copied";
+    assert.equal(detectLiveSearchStatus(document, liveUrl), "connected");
+    assert.equal(searchBarRead, false, "Must never read .search-bar.textContent on connected /live URL");
   });
 
-  it("scanAndInjectAffixControls stamps data-el-affix-bound on all mods (including ineligible) and adds el-has-affix only to eligible mods", () => {
-    const { document } = parseHTML(`
+  it("installAffixControls performs zero DOM injection and zero .item-mod cloning on install", () => {
+    const parsed = parseHTML(`
       <!doctype html>
       <html>
         <body>
@@ -52,35 +61,51 @@ describe("Trade Load Performance Guards", () => {
         </body>
       </html>
     `);
+    const { document } = parsed;
 
-    const prevDoc = globalThis.document;
-    (globalThis as unknown as { document: Document }).document = document;
-    try {
-      scanAndInjectAffixControls(document);
-      const eligible = document.querySelector('[data-field="stat.explicit.stat_1"]')!;
-      const pseudo = document.querySelector('[data-field="stat.pseudo.stat_2"]')!;
+    const prevDoc = (globalThis as Record<string, unknown>).document;
+    const prevWin = (globalThis as Record<string, unknown>).window;
+    const prevEl = (globalThis as Record<string, unknown>).Element;
+    const prevCE = (globalThis as Record<string, unknown>).CustomEvent;
+    const winTarget = new parsed.EventTarget() as unknown as EventTarget & Record<string, unknown>;
+    winTarget.innerWidth = 1280;
+    winTarget.innerHeight = 800;
 
-      assert.equal(eligible.getAttribute("data-el-affix-bound"), "1");
-      assert.equal(eligible.classList.contains("el-has-affix"), true);
-      assert.equal(eligible.querySelectorAll(".el-affix-actions").length, 1);
+    Object.assign(globalThis, {
+      document,
+      window: winTarget,
+      Element: parsed.Element,
+      CustomEvent: parsed.CustomEvent
+    });
 
-      assert.equal(pseudo.getAttribute("data-el-affix-bound"), "1");
-      assert.equal(pseudo.classList.contains("el-has-affix"), false);
-      assert.equal(pseudo.querySelectorAll(".el-affix-actions").length, 0);
-
-      // Second pass must be a complete no-op (no duplicate nodes or re-cloning)
-      let cloneCalls = 0;
-      const origClone = pseudo.cloneNode.bind(pseudo);
-      pseudo.cloneNode = ((deep?: boolean) => {
+    let cloneCalls = 0;
+    const mods = Array.from(document.querySelectorAll<HTMLElement>(".item-mod"));
+    for (const mod of mods) {
+      const origClone = mod.cloneNode.bind(mod);
+      mod.cloneNode = ((deep?: boolean) => {
         cloneCalls += 1;
         return origClone(deep);
-      }) as typeof pseudo.cloneNode;
+      }) as typeof mod.cloneNode;
+    }
 
-      scanAndInjectAffixControls(document);
-      assert.equal(cloneCalls, 0, "Ineligible mod must not be re-cloned on repeat scan");
-      assert.equal(eligible.querySelectorAll(".el-affix-actions").length, 1);
+    const teardown = installAffixControls();
+    try {
+      assert.equal(cloneCalls, 0, "installAffixControls must not clone any .item-mod on install");
+      assert.equal(document.querySelectorAll(".el-affix-actions").length, 0);
+      assert.equal(document.querySelectorAll(".el-affix-pill").length, 0);
+      for (const mod of mods) {
+        assert.equal(mod.hasAttribute("data-el-affix-bound"), false);
+        assert.equal(mod.classList.contains("el-has-affix"), false);
+        assert.equal(mod.children.length, 0);
+      }
     } finally {
-      (globalThis as unknown as { document: Document | undefined }).document = prevDoc;
+      teardown();
+      Object.assign(globalThis, {
+        document: prevDoc,
+        window: prevWin,
+        Element: prevEl,
+        CustomEvent: prevCE
+      });
     }
   });
 
@@ -160,8 +185,8 @@ describe("Trade Load Performance Guards", () => {
     }
   });
 
-  it("injects affix +/- on live trade2 mods where data-field is on inner span", () => {
-    const { document } = parseHTML(`
+  it("supports live trade2 inner-span data-field mods via right-click without mutating .item-mod children", () => {
+    const parsed = parseHTML(`
       <!doctype html>
       <html>
         <body>
@@ -175,17 +200,56 @@ describe("Trade Load Performance Guards", () => {
         </body>
       </html>
     `);
-    const prevDoc = globalThis.document;
-    (globalThis as unknown as { document: Document }).document = document;
+    const { document } = parsed;
+    const prevDoc = (globalThis as Record<string, unknown>).document;
+    const prevWin = (globalThis as Record<string, unknown>).window;
+    const prevEl = (globalThis as Record<string, unknown>).Element;
+    const prevCE = (globalThis as Record<string, unknown>).CustomEvent;
+    const winTarget = new parsed.EventTarget() as unknown as EventTarget & Record<string, unknown>;
+    winTarget.innerWidth = 1280;
+    winTarget.innerHeight = 800;
+
+    Object.assign(globalThis, {
+      document,
+      window: winTarget,
+      Element: parsed.Element,
+      CustomEvent: parsed.CustomEvent
+    });
+
+    const teardown = installAffixControls();
     try {
-      scanAndInjectAffixControls(document);
-      const mods = document.querySelectorAll(".item-mod");
-      assert.equal(mods[0].classList.contains("el-has-affix"), true);
-      assert.equal(mods[0].querySelectorAll(".el-affix-actions button").length, 2);
-      assert.equal(mods[1].classList.contains("el-has-affix"), false);
-      assert.equal(mods[1].getAttribute("data-el-affix-bound"), "1");
+      const mods = document.querySelectorAll<HTMLElement>(".item-mod");
+      const eligibleChildCount = mods[0].children.length;
+      const innerSpan = mods[0].querySelector('[data-field="stat.explicit.stat_709508406"]')!;
+
+      const evEligible = new parsed.Event("contextmenu", {
+        bubbles: true,
+        cancelable: true
+      }) as Event & { clientX: number; clientY: number };
+      evEligible.clientX = 240;
+      evEligible.clientY = 180;
+      innerSpan.dispatchEvent(evEligible);
+
+      assert.equal(evEligible.defaultPrevented, true);
+      assert.equal(document.querySelectorAll(".el-affix-pill").length, 1);
+      assert.equal(mods[0].classList.contains("el-affix-target"), true);
+      assert.equal(mods[0].children.length, eligibleChildCount, "Must not inject children into .item-mod");
+      assert.equal(mods[0].classList.contains("el-has-affix"), false);
+
+      const pseudoSpan = mods[1].querySelector('[data-field="stat.pseudo.stat_1"]')!;
+      const evPseudo = new parsed.Event("contextmenu", { bubbles: true, cancelable: true });
+      pseudoSpan.dispatchEvent(evPseudo);
+      assert.equal(evPseudo.defaultPrevented, false);
+      assert.equal(document.querySelectorAll(".el-affix-pill").length, 0);
+      assert.equal(mods[0].classList.contains("el-affix-target"), false);
     } finally {
-      (globalThis as unknown as { document: Document | undefined }).document = prevDoc;
+      teardown();
+      Object.assign(globalThis, {
+        document: prevDoc,
+        window: prevWin,
+        Element: prevEl,
+        CustomEvent: prevCE
+      });
     }
   });
 

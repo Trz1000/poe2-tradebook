@@ -2,6 +2,20 @@
 
 All notable changes to **PoE2 TradeBook** are documented in this file.
 
+## [1.1.0] - 2026-12-25
+
+### Added
+- Direct PoE2DB item-class and modifier-calculator lookup (`poe2db.tw/us`) from result rows based on item rarity, base class, and attribute requirements.
+- Persistent 10-second inline undo countdown for folder deletions (replacing the confirmation modal), alongside a snappier 3-second undo countdown for saved searches and pinned items.
+- Automated release and ship pipeline (`pnpm run release` / `pnpm run ship`) with semver bumping, version consistency checks, POSIX-path Chrome `.zip` packaging, and changelog-backed GitHub Releases.
+
+### Changed
+- Replaced inline affix gutter buttons with a zero-overlap right-click `+ Add` / `− Exclude` mini pill and `Alt+Click` / `Alt+Shift+Click` shortcuts on item mods.
+- Preserved PoE 2 Trade live-search woop counts (`(N)`) alongside live-search status badges (`⚡` / `⚠️`) with improved live-search URL and tab title detection.
+
+### Fixed
+- Routed bookmark sync merges and mutations reliably through the MV3 background service worker, with an inline warning to refresh if the extension reloads mid-session.
+
 ## [1.0.0] - 2026-12-25
 
 ### Added

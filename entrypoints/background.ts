@@ -9,7 +9,13 @@ import {
 import { removePinnedItemFromStorage } from "@/lib/services/pinned-items";
 import { parseNinjaExchangeOverview } from "@/lib/services/poe-ninja";
 import { OPEN_ALL_STAGGER_MS, openUrlsStaggered } from "@/lib/services/trade-location";
-import type { AppSettings, ExchangeRates, PendingDeleteEntry } from "@/lib/services/types";
+import type {
+  AppSettings,
+  BookmarkFolder,
+  BookmarkTrade,
+  ExchangeRates,
+  PendingDeleteEntry
+} from "@/lib/services/types";
 
 const ALARM_SYNC_FLUSH = "ptb:alarm:sync-flush";
 const ALARM_PENDING_DELETES = "ptb:alarm:pending-deletes";
@@ -85,14 +91,22 @@ export default defineBackground(() => {
     }
   };
 
-  const runSyncFlush = async (options?: { touchSyncTime?: boolean }): Promise<number | null> => {
+  const runSyncFlush = async (options?: {
+    touchSyncTime?: boolean;
+    rethrow?: boolean;
+  }): Promise<number | null> => {
     try {
       const result = await getSyncEngine().flushToSync(undefined, options);
-      // Always clear recovery alarm after a successful flush attempt
-      await chrome.alarms.clear(ALARM_SYNC_FLUSH).catch(() => undefined);
+      if (result.hasPendingDirty) {
+        scheduleSyncFlush();
+      } else {
+        // Clear recovery alarm once flush leaves no pending dirty ops
+        await chrome.alarms.clear(ALARM_SYNC_FLUSH).catch(() => undefined);
+      }
       return result.syncedAt;
     } catch (err) {
       console.warn("[PoE2 TradeBook] Chrome Sync flush failed; recovery alarm retained:", err);
+      if (options?.rethrow) throw err;
       return null;
     }
   };
@@ -101,6 +115,13 @@ export default defineBackground(() => {
   const deleteQueue = new PendingDeleteQueue({
     store: local,
     commit: async (entry: PendingDeleteEntry) => {
+      if (entry.kind === "bookmark-folder") {
+        const { removedFolderIds } = await getSyncEngine().deleteFolderCascade(entry.itemId);
+        if (removedFolderIds.length > 0) {
+          scheduleSyncFlush();
+        }
+        return { removedFolderIds };
+      }
       if (entry.kind === "bookmark-trade") {
         await getSyncEngine().recordOps([
           { entityType: "trade", entityId: entry.itemId, kind: "delete" }
@@ -193,6 +214,69 @@ export default defineBackground(() => {
       return true;
     }
 
+    if (type === "bookmarks:record-ops") {
+      const rawOps = Array.isArray(message.ops) ? message.ops : null;
+      if (!rawOps) {
+        sendResponse({ ok: false });
+        return false;
+      }
+      const ops = rawOps.filter(
+        (
+          item
+        ): item is {
+          entityType: "folder" | "trade";
+          entityId: string;
+          kind: "upsert" | "delete";
+          payload?: BookmarkFolder | BookmarkTrade;
+        } =>
+          Boolean(item) &&
+          typeof item === "object" &&
+          ((item as Record<string, unknown>).entityType === "folder" ||
+            (item as Record<string, unknown>).entityType === "trade") &&
+          typeof (item as Record<string, unknown>).entityId === "string" &&
+          ((item as Record<string, unknown>).entityId as string).length > 0 &&
+          ((item as Record<string, unknown>).kind === "upsert" ||
+            (item as Record<string, unknown>).kind === "delete")
+      );
+      if (ops.length !== rawOps.length) {
+        sendResponse({ ok: false });
+        return false;
+      }
+      void getSyncEngine()
+        .recordOps(ops)
+        .then((snapshot) => {
+          scheduleSyncFlush();
+          sendResponse({ ok: true, snapshot });
+        })
+        .catch(() => sendResponse({ ok: false }));
+      return true;
+    }
+
+    if (type === "bookmarks:load-merged") {
+      void (async () => {
+        const eng = getSyncEngine();
+        const snapshot = await eng.loadMergedSnapshot();
+        if (await eng.hasDirtyJournal()) {
+          scheduleSyncFlush();
+        }
+        sendResponse({ ok: true, snapshot });
+      })().catch(() => sendResponse({ ok: false }));
+      return true;
+    }
+
+    if (type === "bookmarks:migrate-legacy-categories") {
+      void getSyncEngine()
+        .migrateLegacyCategories()
+        .then((snapshot) => {
+          if (snapshot) {
+            scheduleSyncFlush();
+          }
+          sendResponse({ ok: true, snapshot });
+        })
+        .catch(() => sendResponse({ ok: false }));
+      return true;
+    }
+
     if (type === "sync:schedule-flush") {
       scheduleSyncFlush();
       sendResponse({ ok: true });
@@ -204,7 +288,7 @@ export default defineBackground(() => {
         clearTimeout(syncTimer);
         syncTimer = null;
       }
-      void runSyncFlush({ touchSyncTime: true })
+      void runSyncFlush({ touchSyncTime: true, rethrow: true })
         .then((syncedAt) => sendResponse({ ok: true, syncedAt }))
         .catch(() => sendResponse({ ok: false }));
       return true;
@@ -232,12 +316,20 @@ export default defineBackground(() => {
     }
 
     if (type === "pending-deletes:cancel-scopes") {
-      const kind = message.kind === "pinned-item" ? "pinned-item" : "bookmark-trade";
+      const rawKind = message.kind;
+      if (
+        rawKind !== "bookmark-folder" &&
+        rawKind !== "bookmark-trade" &&
+        rawKind !== "pinned-item"
+      ) {
+        sendResponse({ ok: false });
+        return false;
+      }
       const scopeIds = Array.isArray(message.scopeIds)
         ? message.scopeIds.filter((s): s is string => typeof s === "string")
         : [];
       void deleteQueue
-        .cancelByScopes(kind, scopeIds)
+        .cancelByScopes(rawKind, scopeIds)
         .then(async (removed) => {
           await syncPendingDeleteAlarm();
           sendResponse({ ok: true, removed });

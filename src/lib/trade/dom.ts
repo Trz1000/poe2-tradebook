@@ -1,4 +1,5 @@
 import { SELECTORS } from "./selectors";
+import { isLiveSearchUrl } from "../services/trade-location";
 
 export function getResultRows(root: ParentNode = document): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(SELECTORS.resultRow));
@@ -113,8 +114,17 @@ export function extractLeagueFromDomOrUrl(): string {
   return "Standard";
 }
 
-export function detectLiveSearchStatus(doc: Document = document): "connected" | "disconnected" | "none" {
-  // Check only compact toast/alert/status nodes — NEVER read .search-bar.textContent (10k+ options!)
+export function detectLiveSearchStatus(
+  doc: Document = document,
+  rawUrl?: string
+): "connected" | "disconnected" | "none" {
+  const effectiveUrl =
+    rawUrl ??
+    doc.defaultView?.location?.href ??
+    (typeof window !== "undefined" ? window.location?.href ?? "" : "");
+  const isLiveUrl = effectiveUrl ? isLiveSearchUrl(effectiveUrl) : false;
+
+  // Step 1: Check only compact toast/alert/status nodes — NEVER read .search-bar.textContent (10k+ options!)
   const candidates = doc.querySelectorAll<HTMLElement>(
     ".toast-message, .toast, .alert, .livesearch-status"
   );
@@ -123,29 +133,86 @@ export function detectLiveSearchStatus(doc: Document = document): "connected" | 
     const raw = el.textContent ?? "";
     if (raw.length > 500) continue;
     const alertText = raw.toLowerCase();
+    const cls = (typeof el.className === "string" ? el.className : "").toLowerCase();
+    const isLiveStatusEl = el.classList.contains("livesearch-status");
     if (
       alertText.includes("live search disconnected") ||
-      alertText.includes("disconnected from live search")
+      alertText.includes("disconnected from live search") ||
+      alertText.includes("live search: disconnected") ||
+      alertText.includes("live search error") ||
+      (alertText.includes("live search") &&
+        (alertText.includes("disconnect") ||
+          alertText.includes("failed to connect") ||
+          alertText.includes("connection lost") ||
+          alertText.includes("rate limit"))) ||
+      (isLiveStatusEl &&
+        (alertText.includes("disconnect") ||
+          alertText.includes("error") ||
+          cls.includes("error") ||
+          cls.includes("disconnect")))
     ) {
       return "disconnected";
     }
   }
 
+  // Step 2: Live search button
   const btn = doc.querySelector<HTMLElement>(SELECTORS.liveSearchStatusBtn);
   if (btn) {
     const label = (btn.textContent ?? "").toLowerCase();
-    const cls = (btn.className ?? "").toLowerCase();
-    if (label.includes("deactivate") || cls.includes("active") || cls.includes("connected")) {
-      return "connected";
-    }
-    if (label.includes("disconnect") || cls.includes("error")) {
+    const cls = (typeof btn.className === "string" ? btn.className : "").toLowerCase();
+    if (
+      label.includes("disconnect") ||
+      label.includes("reconnect") ||
+      cls.includes("error") ||
+      cls.includes("disconnect")
+    ) {
       return "disconnected";
     }
+    if (
+      label.includes("deactivate") ||
+      label.includes("stop live") ||
+      label.includes("listening") ||
+      label.includes("connecting") ||
+      cls.includes("active") ||
+      cls.includes("connected")
+    ) {
+      return "connected";
+    }
   }
+
+  // Step 3: /live URL fallback when no explicit disconnect/error was found
+  if (isLiveUrl) {
+    return "connected";
+  }
+
   return "none";
 }
 
 export function extractDomFallbackSearchTitle(doc: Document = document): string {
+  // Prefer the search bar's item selector without ever reading .search-bar.textContent
+  const searchInput = doc.querySelector<HTMLInputElement>(
+    ".search-panel .search-bar .search-left input, .search-bar .search-left input"
+  );
+  if (searchInput && doc.activeElement !== searchInput) {
+    const val = (searchInput.value ?? "").replace(/\s+/g, " ").trim();
+    if (val && !/^any$/i.test(val) && !/^search items/i.test(val)) {
+      return val;
+    }
+  }
+
+  const multiselectSingle = doc.querySelector<HTMLElement>(
+    ".search-panel .search-bar .search-left .multiselect__single, .search-bar .search-left .multiselect__single"
+  );
+  if (multiselectSingle && multiselectSingle.childElementCount <= 5) {
+    const raw = multiselectSingle.textContent ?? "";
+    if (raw.length <= 120) {
+      const val = raw.replace(/\s+/g, " ").trim();
+      if (val && !/^any$/i.test(val) && !/^search items/i.test(val)) {
+        return val;
+      }
+    }
+  }
+
   const headers = Array.from(doc.querySelectorAll<HTMLElement>(".item-popup__header-line, .itemHeader .itemName"))
     .slice(0, 6)
     .map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim())

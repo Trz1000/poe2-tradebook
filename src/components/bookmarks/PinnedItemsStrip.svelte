@@ -71,7 +71,9 @@
         iconInfo: getDisplayIcon(pin),
         priceIconSrc,
         displayTitle,
-        remainingSec: pending ? Math.ceil(Math.max(0, pending.expiresAt - nowMs) / 1000) : 0
+        remainingSec: pending
+          ? Math.ceil(Math.min(pending.durationMs, Math.max(0, pending.expiresAt - nowMs)) / 1000)
+          : 0
       };
     })
   );
@@ -384,23 +386,35 @@
     max-width: 64px;
   }
   .el-ps-done {
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
     padding: 0;
-    border: 1px solid transparent;
-    border-radius: 3px;
-    background: transparent;
-    color: var(--el-text-muted);
+    border: 1px solid rgba(94, 196, 146, 0.3);
+    border-radius: 4px;
+    background: rgba(46, 108, 78, 0.16);
+    box-shadow: inset 0 1px 0 rgba(255, 244, 220, 0.04);
+    color: #6bc494;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     flex-shrink: 0;
+    transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+  }
+  .el-ps-row:hover .el-ps-done {
+    color: #8adbb0;
+    border-color: rgba(112, 212, 162, 0.48);
+    background: rgba(46, 108, 78, 0.26);
   }
   .el-ps-done:hover {
-    color: #9de0be;
-    border-color: rgba(94, 196, 146, 0.45);
-    background: rgba(46, 108, 78, 0.25);
+    color: #c8f7df;
+    border-color: rgba(132, 228, 178, 0.74);
+    background: rgba(46, 118, 84, 0.44);
+    box-shadow: 0 0 8px rgba(94, 196, 146, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+  .el-ps-done:focus-visible {
+    outline: none;
+    box-shadow: var(--el-focus-ring);
   }
   .el-ps-row--undo {
     background: var(--el-pin-undo-bg);

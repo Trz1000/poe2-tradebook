@@ -1,5 +1,5 @@
 import type { BookmarkFolder, BookmarkSnapshot, BookmarkTrade } from "./types";
-import { canCreateSubfolder, getFolderDepth } from "./bookmark-folder-tree";
+import { canCreateSubfolder, getDescendantIds, getFolderDepth } from "./bookmark-folder-tree";
 import { STORAGE_KEYS, clonePlain, type StorageLike } from "./storage-adapter";
 
 interface LegacyCategoryRaw {
@@ -77,6 +77,25 @@ export function compareOps(a: SyncOp, b: SyncOp): number {
   if (a.clock !== b.clock) return a.clock - b.clock;
   if (a.actorId !== b.actorId) return a.actorId.localeCompare(b.actorId);
   return a.id.localeCompare(b.id);
+}
+
+export function opsEqual(a: SyncOp[], b: SyncOp[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const oa = a[i];
+    const ob = b[i];
+    if (
+      oa.id !== ob.id ||
+      oa.actorId !== ob.actorId ||
+      oa.clock !== ob.clock ||
+      oa.entityType !== ob.entityType ||
+      oa.entityId !== ob.entityId ||
+      oa.kind !== ob.kind
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /** Compact per-entity ops keeping only the latest winner per (entityType, entityId). */
@@ -276,6 +295,61 @@ export class BookmarkSyncEngine {
     });
   }
 
+  /** Atomically delete a folder, all nested subfolders, and all trades inside them. */
+  deleteFolderCascade(
+    folderId: string
+  ): Promise<{ snapshot: BookmarkSnapshot; removedFolderIds: string[] }> {
+    return this.enqueue(async () => {
+      const journal = await this.readJournal();
+      const current = materializeSnapshot(journal.ops);
+      const exists = current.folders.some((f) => f.id === folderId);
+      const descIds = getDescendantIds(current.folders, folderId);
+      const allFolderIds = new Set<string>(exists ? [folderId, ...descIds] : descIds);
+      const affectedTradeIds = current.trades
+        .filter((t) => allFolderIds.has(t.folderId))
+        .map((t) => t.id);
+
+      if (allFolderIds.size === 0 && affectedTradeIds.length === 0) {
+        return { snapshot: current, removedFolderIds: [] };
+      }
+
+      let clock = Math.max(journal.lastClock, this.now());
+      const newOps: SyncOp[] = [];
+      for (const id of allFolderIds) {
+        clock += 1;
+        newOps.push({
+          id: `${journal.actorId}:${clock}`,
+          actorId: journal.actorId,
+          clock,
+          entityType: "folder",
+          entityId: id,
+          kind: "delete"
+        });
+      }
+      for (const id of affectedTradeIds) {
+        clock += 1;
+        newOps.push({
+          id: `${journal.actorId}:${clock}`,
+          actorId: journal.actorId,
+          clock,
+          entityType: "trade",
+          entityId: id,
+          kind: "delete"
+        });
+      }
+
+      const mergedOps = compactOps([...journal.ops, ...newOps], { pruneTombstones: false });
+      const nextJournal: LocalJournal = {
+        actorId: journal.actorId,
+        lastClock: clock,
+        ops: mergedOps,
+        dirty: true
+      };
+      await this.local.set({ [STORAGE_KEYS.repoJournal]: nextJournal });
+      return { snapshot: materializeSnapshot(mergedOps), removedFolderIds: [...allFolderIds] };
+    });
+  }
+
   /** Load merged snapshot using at most ONE sync.get(null) call. */
   loadMergedSnapshot(existingSyncSnapshot?: Record<string, unknown>): Promise<BookmarkSnapshot> {
     return this.enqueue(async () => {
@@ -284,7 +358,7 @@ export class BookmarkSyncEngine {
       const { ops: remoteOps } = this.readRemoteOpsFromSnapshot(allSync);
       const merged = compactOps([...remoteOps, ...journal.ops], { pruneTombstones: false });
       const maxClock = merged.reduce((acc, o) => Math.max(acc, o.clock), journal.lastClock);
-      if (remoteOps.length > 0 && merged.length !== journal.ops.length) {
+      if (remoteOps.length > 0 && !opsEqual(journal.ops, merged)) {
         const nextJournal: LocalJournal = {
           actorId: journal.actorId,
           lastClock: maxClock,
@@ -309,6 +383,7 @@ export class BookmarkSyncEngine {
     syncedAt: number | null;
     opCount: number;
     chunkCount: number;
+    hasPendingDirty?: boolean;
   }> {
     return this.enqueue(async () => {
       const journal = await this.readJournal();
@@ -336,12 +411,7 @@ export class BookmarkSyncEngine {
           );
 
       if (!journal.dirty && manifests.has(journal.actorId)) {
-        const mergedChanged =
-          merged.length !== journal.ops.length ||
-          merged.some((op, idx) => {
-            const prev = journal.ops[idx];
-            return !prev || op.id !== prev.id || op.clock !== prev.clock || op.kind !== prev.kind;
-          });
+        const mergedChanged = !opsEqual(journal.ops, merged);
         const touch = Boolean(options?.touchSyncTime);
         const syncedAt = touch ? this.now() : null;
         if (mergedChanged || touch) {
@@ -368,7 +438,8 @@ export class BookmarkSyncEngine {
           flushed: false,
           syncedAt,
           opCount: merged.length,
-          chunkCount: manifests.get(journal.actorId)?.chunkCount ?? 0
+          chunkCount: manifests.get(journal.actorId)?.chunkCount ?? 0,
+          hasPendingDirty: false
         };
       }
 
@@ -400,17 +471,25 @@ export class BookmarkSyncEngine {
         await this.sync.remove(removals);
       }
 
-      const nextJournal: LocalJournal = {
-        actorId: journal.actorId,
-        lastClock: Math.max(
-          journal.lastClock,
-          merged.reduce((acc, o) => Math.max(acc, o.clock), 0)
-        ),
-        ops: merged,
-        dirty: false
-      };
+      const latestJournal = await this.readJournal();
+      const hadConcurrentOps =
+        !opsEqual(journal.ops, latestJournal.ops) || latestJournal.lastClock > journal.lastClock;
+      const finalOps = hadConcurrentOps
+        ? compactOps([...merged, ...latestJournal.ops], { pruneTombstones: false })
+        : merged;
+      const finalLastClock = Math.max(
+        journal.lastClock,
+        latestJournal.lastClock,
+        finalOps.reduce((acc, o) => Math.max(acc, o.clock), 0)
+      );
+
       await this.local.set({
-        [STORAGE_KEYS.repoJournal]: nextJournal,
+        [STORAGE_KEYS.repoJournal]: {
+          actorId: journal.actorId,
+          lastClock: finalLastClock,
+          ops: finalOps,
+          dirty: hadConcurrentOps
+        } satisfies LocalJournal,
         [STORAGE_KEYS.lastSyncAt]: syncedAt
       });
 
@@ -418,7 +497,8 @@ export class BookmarkSyncEngine {
         flushed: true,
         syncedAt,
         opCount: myOps.length,
-        chunkCount: chunks.length
+        chunkCount: chunks.length,
+        hasPendingDirty: hadConcurrentOps
       };
     });
   }

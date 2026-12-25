@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { getContext } from "svelte";
+  import { getContext, untrack } from "svelte";
+  import { fromAction } from "svelte/attachments";
   import type { BookmarkFolder } from "@/lib/services/types";
-  import { BOOKMARKS_CTX_KEY, type BookmarksContext } from "./bookmark-context";
+  import { BOOKMARKS_CTX_KEY, focusAndSelect, type BookmarksContext } from "./bookmark-context";
   import {
     canCreateSubfolder,
     canNestFolder,
@@ -14,6 +15,13 @@
     updateFolder,
     updateTrade
   } from "@/lib/services/bookmarks";
+  import {
+    FOLDER_UNDO_DURATION_MS,
+    cancelPendingDelete,
+    depleteBar,
+    makePendingDeleteId,
+    schedulePendingDelete
+  } from "@/lib/services/pending-deletes";
   import { exportPortableFolder } from "@/lib/services/backup-service";
   import { resolveFolderIconUrl } from "@/lib/services/item-icon-matcher";
   import { pushFlash } from "@/lib/services/flash";
@@ -32,9 +40,8 @@
   let { folder, depth }: Props = $props();
   const ctx = getContext<BookmarksContext>(BOOKMARKS_CTX_KEY);
 
-  let draftTitle = $state("");
+  let draftTitle = $state(untrack(() => folder.title));
   let savingSearch = $state(false);
-  let draftTradeTitle = $state("");
   let showIconPicker = $state(false);
   let dragOverHeader = $state(false);
   let iconFailed = $state(false);
@@ -42,6 +49,18 @@
   const isRoot = $derived(depth === 0);
   const isArchived = $derived(folder.archivedAt !== null);
   const isEditing = $derived(ctx.getEditingFolderId() === folder.id);
+  const pending = $derived.by(() => {
+    const id = makePendingDeleteId("bookmark-folder", folder.version, folder.id);
+    return ctx.getPendingDeletes().find((e) => e.id === id);
+  });
+  const undoMeta = $derived.by(() => {
+    if (!pending) return null;
+    const nowMs = ctx.getNowMs();
+    const remainingMs = Math.min(pending.durationMs, Math.max(0, pending.expiresAt - nowMs));
+    return {
+      remainingSec: Math.ceil(remainingMs / 1000)
+    };
+  });
   const isExpanded = $derived.by(() => {
     if (ctx.getAutoExpandedIds().has(folder.id)) return true;
     return Boolean(ctx.getExpandedMap()[folder.id]);
@@ -58,7 +77,7 @@
 
   $effect(() => {
     if (isEditing) {
-      draftTitle = folder.title;
+      draftTitle = untrack(() => folder.title);
     }
   });
 
@@ -78,38 +97,36 @@
   const canAddSub = $derived(canCreateSubfolder(allFolders, folder.id));
 
   function commitRename() {
+    if (!isEditing) return;
     const clean = draftTitle.trim();
-    if (ctx.getEditingFolderId() === folder.id) {
-      ctx.setEditingFolderId(null);
-    }
+    ctx.setEditingFolderId(null);
     if (clean && clean !== folder.title) {
       void updateFolder(folder.id, { title: clean });
     }
   }
 
-  async function startSaveSearch() {
+  async function saveCurrentSearch() {
+    if (savingSearch) return;
     const active = ctx.getActiveLocation();
     if (!active || !active.slug) {
       pushFlash(t("trade.noActiveSearch"), "alert");
       return;
     }
-    draftTradeTitle = await ctx.suggestTradeTitle();
     savingSearch = true;
-  }
-
-  async function commitSaveSearch() {
-    const active = ctx.getActiveLocation();
-    if (!active || !active.slug) {
+    try {
+      const suggested = await ctx.suggestTradeTitle();
+      const title = suggested.trim() || t("trade.defaultName");
+      const created = await createTrade({
+        folderId: folder.id,
+        title,
+        location: active
+      });
+      if (created) {
+        ctx.setEditingTradeId(created.id);
+      }
+    } finally {
       savingSearch = false;
-      return;
     }
-    const title = draftTradeTitle.trim() || t("trade.defaultName");
-    savingSearch = false;
-    await createTrade({
-      folderId: folder.id,
-      title,
-      location: active
-    });
   }
 
   async function handleNewSubfolder() {
@@ -126,6 +143,20 @@
       if (!isExpanded) ctx.toggleFolderExpanded(folder.id);
       ctx.setEditingFolderId(created.id);
     }
+  }
+
+  function queueDelete() {
+    if (ctx.getEditingFolderId() === folder.id) {
+      ctx.setEditingFolderId(null);
+    }
+    showIconPicker = false;
+    void schedulePendingDelete({
+      kind: "bookmark-folder",
+      scopeId: folder.version,
+      itemId: folder.id,
+      title: folder.title,
+      durationMs: FOLDER_UNDO_DURATION_MS
+    });
   }
 
   async function copyFolderExport() {
@@ -193,7 +224,7 @@
       label: t("folder.delete"),
       icon: "trash-2",
       danger: true,
-      action: () => ctx.requestDeleteFolder(folder)
+      action: queueDelete
     });
 
     return items;
@@ -240,6 +271,36 @@
   }
 </script>
 
+{#if pending && undoMeta}
+  <article class="el-folder {isRoot ? 'is-root' : 'is-sub'} el-folder--undo">
+    <div class="el-fh-undo">
+      <div class="el-fh-undo-info">
+        <span class="el-fh-undo-title" title={folder.title}>{folder.title}</span>
+        <span class="el-fh-undo-time el-tabular">
+          {pending.status === "committing"
+            ? t("trade.committing")
+            : t("trade.deletingIn", { seconds: undoMeta.remainingSec })}
+        </span>
+      </div>
+      <button
+        type="button"
+        class="el-fh-undo-btn"
+        disabled={pending.status === "committing"}
+        onclick={() => void cancelPendingDelete(pending.id)}
+      >
+        <SvgIcon name="undo-2" size={11} />
+        {t("trade.undo")}
+      </button>
+    </div>
+    <div
+      class="el-fh-progress"
+      {@attach fromAction(depleteBar, () => ({
+        startedAt: pending.startedAt,
+        durationMs: pending.durationMs
+      }))}
+    ></div>
+  </article>
+{:else}
 <article class="el-folder {isRoot ? 'is-root' : 'is-sub'} {isExpanded ? 'is-open' : ''}">
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
@@ -269,13 +330,16 @@
           type="text"
           class="el-fh-input"
           bind:value={draftTitle}
+          {@attach focusAndSelect}
           onblur={commitRename}
           onkeydown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
+              e.stopPropagation();
               commitRename();
             } else if (e.key === "Escape") {
               e.preventDefault();
+              e.stopPropagation();
               ctx.setEditingFolderId(null);
               showIconPicker = false;
             }
@@ -303,7 +367,7 @@
               onerror={() => (iconFailed = true)}
             />
           {:else}
-            <SvgIcon name="folder" size={isRoot ? 15 : 11} strokeWidth={1.65} />
+            <SvgIcon name="folder" size={isRoot ? 15 : 12} strokeWidth={1.65} />
           {/if}
         </span>
         <span class="el-fh-title el-display">{folder.title}</span>
@@ -352,53 +416,28 @@
       {/if}
 
       {#if !isArchived}
-        {#if savingSearch}
-          <div class="el-save-inline">
-            <input
-              type="text"
-              class="el-save-input"
-              placeholder={t("trade.titlePlaceholder")}
-              bind:value={draftTradeTitle}
-              onkeydown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void commitSaveSearch();
-                } else if (e.key === "Escape") {
-                  e.preventDefault();
-                  savingSearch = false;
-                }
-              }}
-            />
-            <button type="button" class="el-save-ok" onclick={() => void commitSaveSearch()}>
-              <SvgIcon name="check" size={13} />
+        <div class="el-folder-footer">
+          <button type="button" class="el-save-ghost" onclick={() => void saveCurrentSearch()}>
+            <SvgIcon name="plus" size={11} />
+            <span>{t("folder.saveSearch")}</span>
+          </button>
+          {#if canAddSub}
+            <button
+              type="button"
+              class="el-sub-btn"
+              title={t("folder.newSubfolder")}
+              aria-label={t("folder.newSubfolder")}
+              onclick={() => void handleNewSubfolder()}
+            >
+              <SvgIcon name="folder-plus" size={12} />
             </button>
-            <button type="button" class="el-save-cancel" onclick={() => (savingSearch = false)}>
-              <SvgIcon name="x" size={13} />
-            </button>
-          </div>
-        {:else}
-          <div class="el-folder-footer">
-            <button type="button" class="el-save-ghost" onclick={() => void startSaveSearch()}>
-              <SvgIcon name="plus" size={11} />
-              <span>{t("folder.saveSearch")}</span>
-            </button>
-            {#if canAddSub}
-              <button
-                type="button"
-                class="el-sub-btn"
-                title={t("folder.newSubfolder")}
-                aria-label={t("folder.newSubfolder")}
-                onclick={() => void handleNewSubfolder()}
-              >
-                <SvgIcon name="folder-plus" size={12} />
-              </button>
-            {/if}
-          </div>
-        {/if}
+          {/if}
+        </div>
       {/if}
     </div>
   {/if}
 </article>
+{/if}
 
 <style>
   .el-folder {
@@ -436,7 +475,7 @@
     opacity: 1;
   }
   .el-folder.is-sub {
-    margin: 6px 8px 6px 12px;
+    margin: 6px 10px;
     background: var(--el-bg-subfolder);
     border: 1px solid rgba(180, 154, 112, 0.16);
     border-left: 2px solid var(--el-border-subfolder);
@@ -466,6 +505,7 @@
   }
   .el-folder.is-sub > .el-folder-head {
     min-height: 32px;
+    padding: 6px 8px 6px 13px;
     background: rgba(20, 18, 15, 0.72);
   }
   .el-folder.is-sub.is-open > .el-folder-head {
@@ -522,8 +562,8 @@
     box-shadow: inset 0 1px 0 rgba(255, 244, 220, 0.06), 0 1px 3px rgba(0, 0, 0, 0.45);
   }
   .el-folder.is-sub .el-fh-icon-box {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
     padding: 1px;
     border-radius: 3px;
   }
@@ -656,44 +696,104 @@
     border-color: var(--el-gold-warm);
     background: var(--el-bg-hover);
   }
-  .el-save-inline {
+  .el-folder--undo {
+    position: relative;
+    background: var(--el-delete-bg);
+    border-color: rgba(201, 81, 81, 0.35);
+    border-left: 2px solid var(--el-delete-accent);
+  }
+  .el-folder.is-root.el-folder--undo {
+    background: var(--el-delete-bg);
+    border-color: rgba(201, 81, 81, 0.38);
+    border-left: 2px solid var(--el-delete-accent);
+  }
+  .el-folder.is-root.el-folder--undo:hover {
+    border-color: rgba(201, 81, 81, 0.5);
+    border-left-color: var(--el-delete-accent);
+  }
+  .el-folder.is-root.el-folder--undo::before {
+    display: none;
+  }
+  .el-folder.is-sub.el-folder--undo {
+    background: var(--el-delete-bg);
+    border-color: rgba(201, 81, 81, 0.34);
+    border-left: 2px solid var(--el-delete-accent);
+  }
+  .el-fh-undo {
     display: flex;
     align-items: center;
-    gap: 4px;
-    padding: 6px;
-    border-top: 1px solid rgba(237, 231, 219, 0.06);
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 40px;
+    padding: 6px 10px;
   }
-  .el-save-input {
-    flex: 1;
+  .el-folder.is-sub > .el-fh-undo {
+    min-height: 32px;
+    padding: 4px 8px;
+  }
+  .el-fh-undo-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     min-width: 0;
-    height: 24px;
-    padding: 0 7px;
-    border-radius: 3px;
-    border: 1px solid var(--el-gold-warm);
-    background: var(--el-bg-input);
-    color: var(--el-text-primary);
+  }
+  .el-fh-undo-title {
+    font-family: var(--el-font-display);
+    font-weight: 400;
+    font-variant-caps: normal;
+    font-size: calc(12.5px * var(--el-text-scale, 1));
+    color: var(--el-text-secondary);
+    text-decoration: line-through;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .el-folder.is-sub .el-fh-undo-title {
     font-size: calc(11.5px * var(--el-text-scale, 1));
   }
-  .el-save-ok,
-  .el-save-cancel {
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border-radius: 3px;
-    border: 1px solid var(--el-border-gold);
-    background: var(--el-bg-subtle);
-    color: var(--el-gold-bright);
+  .el-fh-undo-time {
+    font-size: calc(10.5px * var(--el-text-scale, 1));
+    color: var(--el-delete-text);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .el-fh-undo-btn {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    border: 1px solid rgba(201, 81, 81, 0.45);
+    background: rgba(130, 34, 34, 0.34);
+    color: #f6c4c4;
+    font-size: calc(10.5px * var(--el-text-scale, 1));
     cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
   }
-  .el-save-ok:hover {
-    background: rgba(46, 122, 62, 0.35);
-    color: #b9deb9;
+  .el-fh-undo-btn:hover:not(:disabled) {
+    background: rgba(176, 44, 44, 0.46);
+    border-color: rgba(238, 124, 124, 0.72);
+    color: #ffe0e0;
   }
-  .el-save-cancel:hover {
-    background: rgba(150, 38, 38, 0.35);
-    color: #f4c2c2;
+  .el-fh-undo-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--el-focus-ring);
+  }
+  .el-fh-undo-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .el-fh-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--el-delete-accent);
+    transform-origin: left center;
+    animation-name: el-deplete;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
   }
 </style>

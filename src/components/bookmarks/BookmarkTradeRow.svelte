@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { getContext } from "svelte";
+  import { getContext, untrack } from "svelte";
   import { fromAction } from "svelte/attachments";
   import type { BookmarkTrade } from "@/lib/services/types";
-  import { BOOKMARKS_CTX_KEY, type BookmarksContext } from "./bookmark-context";
+  import { BOOKMARKS_CTX_KEY, focusAndSelect, type BookmarksContext } from "./bookmark-context";
   import {
     duplicateTrade,
     reorderTrades,
@@ -33,8 +33,8 @@
   let { trade, siblings }: Props = $props();
   const ctx = getContext<BookmarksContext>(BOOKMARKS_CTX_KEY);
 
-  let renaming = $state(false);
-  let draftTitle = $state("");
+  const isRenaming = $derived(ctx.getEditingTradeId() === trade.id);
+  let draftTitle = $state(untrack(() => trade.title));
   let dropPos = $state<"before" | "after" | null>(null);
   let imgFailed = $state(false);
   let slugIconMatch = $state<MatchedItemIcon | null>(null);
@@ -46,6 +46,12 @@
   const pending = $derived.by(() => {
     const id = makePendingDeleteId("bookmark-trade", trade.folderId, trade.id);
     return ctx.getPendingDeletes().find((e) => e.id === id);
+  });
+
+  $effect(() => {
+    if (isRenaming) {
+      draftTitle = untrack(() => trade.title);
+    }
   });
 
   $effect(() => {
@@ -77,18 +83,31 @@
     return matchItemIconSync(trade.title, ctx.getUniquesMap());
   });
   const visibleActions = $derived(new Set(settings.visibleTradeActions));
+  const hasQuickActions = $derived(
+    visibleActions.has("complete") ||
+      (visibleActions.has("replace") && !isArchived) ||
+      visibleActions.has("rename") ||
+      visibleActions.has("copyUrl") ||
+      visibleActions.has("delete")
+  );
 
   function startRename() {
     draftTitle = trade.title;
-    renaming = true;
+    ctx.setEditingTradeId(trade.id);
   }
 
   function commitRename() {
+    if (!isRenaming) return;
     const clean = draftTitle.trim();
-    renaming = false;
+    ctx.setEditingTradeId(null);
     if (clean && clean !== trade.title) {
       void updateTrade(trade.id, { title: clean });
     }
+  }
+
+  function cancelRename() {
+    draftTitle = trade.title;
+    ctx.setEditingTradeId(null);
   }
 
   function replaceWithCurrent() {
@@ -112,6 +131,9 @@
   }
 
   function queueDelete() {
+    if (isRenaming) {
+      ctx.setEditingTradeId(null);
+    }
     void schedulePendingDelete({
       kind: "bookmark-trade",
       scopeId: trade.folderId,
@@ -172,7 +194,7 @@
   });
 
   function onDragStart(e: DragEvent) {
-    if (renaming || pending) {
+    if (isRenaming || pending) {
       e.preventDefault();
       return;
     }
@@ -225,8 +247,9 @@
   const undoMeta = $derived.by(() => {
     if (!pending) return null;
     const nowMs = ctx.getNowMs();
+    const remainingMs = Math.min(pending.durationMs, Math.max(0, pending.expiresAt - nowMs));
     return {
-      remainingSec: Math.ceil(Math.max(0, pending.expiresAt - nowMs) / 1000)
+      remainingSec: Math.ceil(remainingMs / 1000)
     };
   });
 </script>
@@ -261,7 +284,7 @@
 {:else}
   <div
     class="el-trade-row {isCurrent ? 'is-current' : ''} {isCompleted ? 'is-done' : ''} {dropPos ? `drop-${dropPos}` : ''}"
-    draggable={!renaming}
+    draggable={!isRenaming}
     role="listitem"
     ondragstart={onDragStart}
     ondragover={onDragOver}
@@ -273,20 +296,24 @@
       <SvgIcon name="grip-vertical" size={11} strokeWidth={1.6} />
     </span>
 
-    {#if renaming}
+    {#if isRenaming}
       <input
         type="text"
         class="el-tr-rename"
+        placeholder={t("trade.titlePlaceholder")}
         bind:value={draftTitle}
         aria-label={t("trade.rename")}
+        {@attach focusAndSelect}
         onblur={commitRename}
         onkeydown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
+            e.stopPropagation();
             commitRename();
           } else if (e.key === "Escape") {
             e.preventDefault();
-            renaming = false;
+            e.stopPropagation();
+            cancelRename();
           }
         }}
       />
@@ -328,21 +355,22 @@
       {#if visibleActions.has("complete")}
         <button
           type="button"
-          class="el-tr-act"
+          class="el-tr-act el-tr-act--complete {isCompleted ? 'is-active' : ''}"
           title={isCompleted ? t("trade.uncomplete") : t("trade.complete")}
           aria-label={isCompleted ? t("trade.uncomplete") : t("trade.complete")}
+          aria-pressed={isCompleted}
           onclick={(e) => {
             e.stopPropagation();
             void updateTrade(trade.id, { completedAt: isCompleted ? null : Date.now() });
           }}
         >
-          <SvgIcon name="check" size={12} />
+          <SvgIcon name="check" size={12} strokeWidth={2.2} />
         </button>
       {/if}
       {#if visibleActions.has("replace") && !isArchived}
         <button
           type="button"
-          class="el-tr-act"
+          class="el-tr-act el-tr-act--replace"
           title={t("trade.replace")}
           aria-label={t("trade.replace")}
           onclick={(e) => {
@@ -350,13 +378,13 @@
             replaceWithCurrent();
           }}
         >
-          <SvgIcon name="refresh-cw" size={11} />
+          <SvgIcon name="refresh-cw" size={12} strokeWidth={1.9} />
         </button>
       {/if}
       {#if visibleActions.has("rename")}
         <button
           type="button"
-          class="el-tr-act"
+          class="el-tr-act el-tr-act--rename"
           title={t("trade.rename")}
           aria-label={t("trade.rename")}
           onclick={(e) => {
@@ -364,13 +392,13 @@
             startRename();
           }}
         >
-          <SvgIcon name="pencil" size={11} />
+          <SvgIcon name="pencil" size={12} strokeWidth={1.9} />
         </button>
       {/if}
       {#if visibleActions.has("copyUrl")}
         <button
           type="button"
-          class="el-tr-act"
+          class="el-tr-act el-tr-act--copy"
           title={t("trade.copyUrl")}
           aria-label={t("trade.copyUrl")}
           onclick={(e) => {
@@ -378,7 +406,7 @@
             void copyShareUrl();
           }}
         >
-          <SvgIcon name="link" size={11} />
+          <SvgIcon name="link" size={12} strokeWidth={1.9} />
         </button>
       {/if}
       {#if visibleActions.has("delete")}
@@ -392,10 +420,18 @@
             queueDelete();
           }}
         >
-          <SvgIcon name="trash-2" size={11} />
+          <SvgIcon name="trash-2" size={12} strokeWidth={1.9} />
         </button>
       {/if}
-      <PortalMenu items={menuItems} triggerSize={12} triggerLabel="Trade actions" />
+      {#if hasQuickActions}
+        <span class="el-tr-act-sep" aria-hidden="true"></span>
+      {/if}
+      <PortalMenu
+        items={menuItems}
+        triggerSize={13}
+        triggerLabel="Trade actions"
+        className="el-tr-more"
+      />
     </div>
   </div>
 {/if}
@@ -407,8 +443,8 @@
     align-items: center;
     gap: 6px;
     min-height: 33px;
-    margin: 0 10px;
-    padding: 4px 0 4px 13px;
+    margin: 0 6px 0 10px;
+    padding: 4px 4px 4px 13px;
     border-left: 2px solid transparent;
     border-radius: 0 3px 3px 0;
     border-bottom: 1px solid rgba(237, 231, 219, 0.045);
@@ -542,32 +578,162 @@
     gap: 4px;
     flex-shrink: 0;
   }
+  .el-tr-act-sep {
+    width: 1px;
+    height: 14px;
+    margin: 0 1px;
+    background: rgba(237, 231, 219, 0.12);
+    flex-shrink: 0;
+  }
   .el-tr-act {
     width: 22px;
     height: 22px;
     padding: 0;
-    border: none;
-    border-radius: 3px;
-    background: transparent;
-    color: var(--el-text-muted);
+    border: 1px solid rgba(237, 231, 219, 0.14);
+    border-radius: 4px;
+    background: rgba(237, 231, 219, 0.04);
+    box-shadow: inset 0 1px 0 rgba(255, 244, 220, 0.04);
+    color: rgba(237, 231, 219, 0.72);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    opacity: 0.36;
-    transition: opacity 0.12s ease, color 0.12s ease, background 0.12s ease;
+    transition:
+      color 0.12s ease,
+      background 0.12s ease,
+      border-color 0.12s ease,
+      box-shadow 0.12s ease;
   }
-  .el-trade-row:hover .el-tr-act {
-    opacity: 0.68;
+  .el-tr-act:focus-visible {
+    outline: none;
+    box-shadow: var(--el-focus-ring);
   }
-  .el-tr-act:hover {
-    opacity: 1 !important;
-    color: var(--el-gold-glow);
-    background: rgba(200, 176, 138, 0.12);
+
+  /* Complete: muted gem emerald */
+  .el-tr-act--complete {
+    color: #68b878;
+    background: rgba(46, 122, 62, 0.16);
+    border-color: rgba(96, 178, 112, 0.32);
+  }
+  .el-trade-row:hover .el-tr-act--complete {
+    color: #82d492;
+    background: rgba(46, 122, 62, 0.24);
+    border-color: rgba(112, 200, 128, 0.48);
+  }
+  .el-tr-act--complete:hover {
+    color: #c2f5cb;
+    background: rgba(46, 122, 62, 0.42);
+    border-color: rgba(128, 218, 146, 0.74);
+    box-shadow: 0 0 8px rgba(78, 168, 96, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+  .el-tr-act--complete.is-active {
+    color: #c6f7cf;
+    background: rgba(46, 122, 62, 0.44);
+    border-color: rgba(102, 196, 120, 0.72);
+    box-shadow: 0 0 7px rgba(78, 168, 96, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+  .el-tr-act--complete.is-active:hover {
+    color: #e2ffe7;
+    background: rgba(54, 138, 72, 0.54);
+    border-color: rgba(138, 226, 154, 0.84);
+  }
+
+  /* Replace with current search: arcane sapphire steel-blue */
+  .el-tr-act--replace {
+    color: #689fd0;
+    background: rgba(34, 72, 114, 0.17);
+    border-color: rgba(99, 159, 212, 0.3);
+  }
+  .el-trade-row:hover .el-tr-act--replace {
+    color: #84bcec;
+    background: rgba(40, 84, 132, 0.26);
+    border-color: rgba(120, 178, 232, 0.46);
+  }
+  .el-tr-act--replace:hover {
+    color: #c8e5ff;
+    background: rgba(46, 98, 152, 0.44);
+    border-color: rgba(146, 202, 252, 0.74);
+    box-shadow: 0 0 8px rgba(99, 159, 212, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+
+  /* Rename: forged warm gold */
+  .el-tr-act--rename {
+    color: #c8a464;
+    background: rgba(166, 132, 72, 0.14);
+    border-color: rgba(196, 161, 98, 0.3);
+  }
+  .el-trade-row:hover .el-tr-act--rename {
+    color: #e2c282;
+    background: rgba(180, 146, 84, 0.22);
+    border-color: rgba(218, 184, 122, 0.46);
+  }
+  .el-tr-act--rename:hover {
+    color: #fce2aa;
+    background: rgba(196, 160, 94, 0.34);
+    border-color: rgba(240, 207, 142, 0.74);
+    box-shadow: 0 0 8px rgba(230, 190, 116, 0.28), inset 0 1px 0 rgba(255, 244, 220, 0.12);
+  }
+
+  /* Copy URL: chaos amethyst */
+  .el-tr-act--copy {
+    color: #a68ad1;
+    background: rgba(96, 70, 140, 0.17);
+    border-color: rgba(164, 136, 207, 0.3);
+  }
+  .el-trade-row:hover .el-tr-act--copy {
+    color: #bfa6e8;
+    background: rgba(110, 82, 160, 0.25);
+    border-color: rgba(184, 158, 228, 0.46);
+  }
+  .el-tr-act--copy:hover {
+    color: #e4d6ff;
+    background: rgba(126, 94, 182, 0.42);
+    border-color: rgba(206, 184, 246, 0.72);
+    box-shadow: 0 0 8px rgba(164, 136, 207, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+
+  /* Delete: muted blood crimson */
+  .el-tr-act--danger {
+    color: #d27676;
+    background: rgba(130, 34, 34, 0.16);
+    border-color: rgba(204, 88, 88, 0.31);
+  }
+  .el-trade-row:hover .el-tr-act--danger {
+    color: #ea9090;
+    background: rgba(150, 40, 40, 0.28);
+    border-color: rgba(220, 104, 104, 0.48);
   }
   .el-tr-act--danger:hover {
-    color: #f4a4a4;
-    background: rgba(150, 38, 38, 0.28);
+    color: #ffc8c8;
+    background: rgba(176, 44, 44, 0.46);
+    border-color: rgba(238, 124, 124, 0.76);
+    box-shadow: 0 0 8px rgba(201, 81, 81, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+
+  /* Row overflow menu trigger: crisp neutral socket distinct from colored quick actions */
+  .el-tr-actions :global(.el-pm-trigger.el-tr-more) {
+    border: 1px solid rgba(237, 231, 219, 0.14);
+    border-radius: 4px;
+    background: rgba(237, 231, 219, 0.04);
+    box-shadow: inset 0 1px 0 rgba(255, 244, 220, 0.04);
+    color: rgba(237, 231, 219, 0.72);
+    opacity: 1;
+  }
+  .el-trade-row:hover .el-tr-actions :global(.el-pm-trigger.el-tr-more) {
+    border-color: rgba(237, 231, 219, 0.24);
+    background: rgba(237, 231, 219, 0.075);
+    color: rgba(242, 234, 220, 0.92);
+  }
+  .el-tr-actions :global(.el-pm-trigger.el-tr-more:hover),
+  .el-tr-actions :global(.el-pm-trigger.el-tr-more.is-open) {
+    color: var(--el-gold-glow);
+    background: rgba(200, 176, 138, 0.16);
+    border-color: rgba(212, 180, 124, 0.56);
+  }
+  .el-tr-actions :global(.el-pm-trigger.el-tr-more:focus-visible) {
+    color: var(--el-gold-glow);
+    border-color: rgba(212, 180, 124, 0.56);
+    box-shadow: var(--el-focus-ring);
   }
   .el-trade-row--undo {
     background: var(--el-delete-bg);

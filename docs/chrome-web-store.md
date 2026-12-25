@@ -23,11 +23,11 @@ Built to streamline trading without clutter or tracking, PoE2 TradeBook stays st
 Key Features
 • Resizable Companion Sidebar: Dock left or right, collapse to a draggable restore pill, and adjust text scaling.
 • Nested Trade Bookmarks: Organize searches across up to 3 folder levels with collapsible categories, drag-and-drop ordering, inline rename, multi-token filtering, Smart PoE 2 Item Icons, grouped PoE 2 folder icons, and archive/restore.
-• Persistent 5-Second Undo Queue: Safely delete bookmarked trades or pinned items with an inline 5-second undo countdown that survives navigation, page reloads, and tab closes.
+• Persistent Undo Queue: Safely delete bookmarked trades or pinned items (3-second countdown) and folders (10-second countdown) with an inline undo bar that survives navigation, page reloads, and tab closes.
 • Pinned Items Strip: Pin listings with compressed H4sI... trade search slugs and scroll-and-glow jump-back.
 • Unified 28×28 Result-Row Actions: Restyled native Copy and Filter-by-Stats alongside Pin and optional PoeDB lookup.
 • Unified PoE 2 Copy Item: Exports advanced item text compatible with both Path of Building 2 (Item.lua) and Craft of Exile (poe2Item).
-• One-Click Affix Controls & Drag-and-Drop: Use +/− affix gutter buttons to add filters to AND or exclude via NOT stat groups, and drag to reorder stat filters within and between groups.
+• Affix Controls & Drag-and-Drop: Right-click any mod for a floating + Add / − Exclude mini pill (or use Alt+Click / Alt+Shift+Click) to add filters to AND or exclude via NOT stat groups without overlapping item text, and drag to reorder stat filters within and between groups.
 • Quality of Life: Inline Mageblood Legacy of X effect descriptions with duplicate-stack scaling, auto-fuzzy (~) multiselect prefixing, optional poe.ninja equivalent currency pricing, and live-search tab title badges.
 • Chrome Sync & Backups: CRDT oplog Chrome Sync with durable local journaling, JSON backup (schema: 1) export/import, and portable single-folder share codes.
 
@@ -47,9 +47,9 @@ PoE2 TradeBook is a free, open-source community tool and is not affiliated with 
 Paste these directly into the Chrome Web Store Developer Dashboard under **Privacy Practices → Permissions**:
 
 - **`storage`:** Persists bookmarks, folders, pinned items, the pending-delete undo queue, and settings in `chrome.storage.local`, and syncs bookmark folders and saved searches across signed-in Chrome profiles via `chrome.storage.sync`.
-- **`alarms`:** Schedules durable background commits for the 5-second undo delete queue and Chrome Sync recovery flushes while the MV3 service worker is idle.
+- **`alarms`:** Schedules durable background commits for the persistent undo delete queue (3s for saved searches/pinned items, 10s for folders) and Chrome Sync recovery flushes while the MV3 service worker is idle.
 - **`host_permissions` (`https://poe.ninja/poe2/api/economy/*`):** Optional read-only fetch of public PoE 2 exchange rates when **Equivalent currency pricing** is enabled. All PoE 2 unique, currency, ascendancy, mechanic, tablet, and category icons are bundled locally inside the extension.
-- **Content scripts (`ISOLATED` + `MAIN` world on PoE 2 Trade URLs):** Renders the companion sidebar and reads live PoE 2 Trade Vue filter state to support affix `+`/`−` controls and stat-filter drag-and-drop; all code is bundled locally with zero remote code execution.
+- **Content scripts (`ISOLATED` + `MAIN` world on PoE 2 Trade URLs):** Renders the companion sidebar and reads live PoE 2 Trade Vue filter state to support the right-click affix mini pill (`Alt+Click` / `Alt+Shift+Click`) and stat-filter drag-and-drop; all code is bundled locally with zero remote code execution.
 
 ## Privacy Practices Tab Answers
 
@@ -61,7 +61,7 @@ Paste these directly into the Chrome Web Store Developer Dashboard under **Priva
 ## Required Store Assets Checklist
 
 - [x] **Store Icon (`128×128` PNG):** `public/icon-128.png` is ready.
-- [ ] **Screenshots (1–5 images, `1280×800` PNG or 24-bit JPEG, no alpha channel):** Capture dark-obsidian sidebar docked on PoE 2 Trade, nested folders + icon picker, Pinned Items strip + result-row action bar, affix `+`/`−` controls, and Settings/Sync panel.
+- [ ] **Screenshots (1–5 images, `1280×800` PNG or 24-bit JPEG, no alpha channel):** Capture dark-obsidian sidebar docked on PoE 2 Trade, nested folders + icon picker, Pinned Items strip + result-row action bar, right-click affix mini pill, and Settings/Sync panel.
 - [ ] **Small Promo Tile (`440×280` PNG or 24-bit JPEG, no alpha channel):** Required for store listing placement.
 - [ ] **Marquee Promo Tile (`1400×560` PNG or 24-bit JPEG, no alpha channel):** Optional; recommended for featured placement.
 

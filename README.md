@@ -10,11 +10,11 @@ A refined, dark-obsidian and antique-gold Chrome MV3 companion sidebar and resul
 
 - **Companion Sidebar:** Dark-obsidian and antique-gold Manifest V3 sidebar for `pathofexile.com/trade2` and `pathofexile2.com/trade`, featuring resizable left/right docking, a draggable minimized restore pill, and adjustable text scaling.
 - **Nested Trade Bookmarks:** Up to 3 levels of folders, drag-and-drop ordering, inline rename, multi-token filtering, Smart PoE 2 Item Icons, a grouped PoE 2 folder icon picker, and archive/restore.
-- **Persistent 5s Undo Delete Queue:** Removing a bookmark trade or pinned item starts an inline 5-second undo countdown that survives search navigation, page reloads, and tab closes via durable local storage and the background service worker.
+- **Persistent Undo Delete Queue:** Removing a bookmark trade or pinned item starts a 3-second inline undo countdown (and deleting a folder starts a 10-second countdown) that survives search navigation, page reloads, and tab closes via durable local storage and the background service worker.
 - **Pinned Items Strip:** Pin individual trade listings using compressed `H4sI...` trade search slugs with scroll-and-glow jump-back.
 - **Unified Result-Row Action Bar:** Clean `28×28` Lucide actions restyling native Copy and Filter-by-Stats alongside Pin and optional PoeDB lookup.
 - **Unified PoE 2 Copy Item (PoB 2 & Craft of Exile):** Emits advanced item text compatible with both Path of Building 2 (`Item.lua`) and Craft of Exile (`poe2Item`).
-- **Affix Controls & Stat Filter Drag-and-Drop:** One-click `+`/`−` affix gutter controls to add filters to AND or exclude via NOT stat groups, plus drag-and-drop stat filter reordering within and between stat groups.
+- **Affix Controls & Stat Filter Drag-and-Drop:** Right-click any mod for a floating `+ Add` / `− Exclude` mini pill (or use `Alt+Click` / `Alt+Shift+Click`) to add filters to AND or exclude via NOT stat groups with zero overlap, plus drag-and-drop stat filter reordering within and between stat groups.
 - **Quality of Life:** Inline Mageblood `Legacy of X` effect descriptions with duplicate-stack scaling, auto-fuzzy (`~`) multiselect input prefixing, optional lazy `poe.ninja` equivalent currency pricing, and live-search tab title badges (`⚡` / `⚠️`).
 - **Chrome Sync, Backups & Sharing:** Single-source CRDT oplog Chrome Sync with durable local journaling, JSON backup (`schema: 1`) export/import, and portable single-folder share-code export/import.
 
@@ -51,7 +51,8 @@ corepack pnpm run typecheck     # Run TypeScript and Svelte type checks
 corepack pnpm test              # Run unit and integration tests
 corepack pnpm run build:chrome  # Build production Chrome MV3 bundle to build/chrome-mv3
 corepack pnpm run verify:build  # Validate MV3 manifest rules and bundle size budgets
-corepack pnpm run release -- 1.0.0  # Package a local release build
+corepack pnpm run release -- patch  # Bump version, verify, build, zip, commit, and tag locally
+corepack pnpm run ship -- patch     # Same as release, plus push to GitHub and watch Release CI
 ```
 
 ## Privacy & Permissions

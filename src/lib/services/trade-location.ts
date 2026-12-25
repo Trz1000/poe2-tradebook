@@ -32,7 +32,12 @@ export async function openUrlsStaggered(
   }
 }
 
-export function parseTradeLocation(rawUrl: string): TradeLocation | null {
+interface ParsedTradePath {
+  version: GameVersion;
+  rest: string[];
+}
+
+function parseTradePath(rawUrl: string): ParsedTradePath | null {
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -45,23 +50,24 @@ export function parseTradeLocation(rawUrl: string): TradeLocation | null {
   const parts = url.pathname.split("/").filter(Boolean);
   if (parts.length === 0) return null;
 
-  // www.pathofexile.com/trade2/{search|exchange}/poe2/{league}/{slug?}
-  // pathofexile2.com/trade/{search|exchange}/{league}/{slug?}
-  let version: GameVersion = "poe2";
-  let rest = parts;
-
+  // www.pathofexile.com/trade2/{search|exchange}/poe2/{league}/{slug?}/{live?}
+  // pathofexile2.com/trade/{search|exchange}/{league}/{slug?}/{live?}
   if (parts[0] === "trade2") {
-    version = "poe2";
-    rest = parts.slice(1);
-  } else if (parts[0] === "trade" && url.hostname.toLowerCase().includes("pathofexile2")) {
-    version = "poe2";
-    rest = parts.slice(1);
-  } else if (parts[0] === "trade") {
-    version = "poe1";
-    rest = parts.slice(1);
-  } else {
-    return null;
+    return { version: "poe2", rest: parts.slice(1) };
   }
+  if (parts[0] === "trade" && url.hostname.toLowerCase().includes("pathofexile2")) {
+    return { version: "poe2", rest: parts.slice(1) };
+  }
+  if (parts[0] === "trade") {
+    return { version: "poe1", rest: parts.slice(1) };
+  }
+  return null;
+}
+
+export function parseTradeLocation(rawUrl: string): TradeLocation | null {
+  const parsed = parseTradePath(rawUrl);
+  if (!parsed) return null;
+  const { version, rest } = parsed;
 
   const type = rest[0] === "exchange" ? "exchange" : "search";
   if (rest[0] !== "search" && rest[0] !== "exchange") {
@@ -86,6 +92,21 @@ export function parseTradeLocation(rawUrl: string): TradeLocation | null {
     league,
     slug
   };
+}
+
+export function isLiveSearchUrl(rawUrl: string): boolean {
+  const parsed = parseTradePath(rawUrl);
+  if (!parsed) return false;
+  const { version, rest } = parsed;
+  if (rest[0] !== "search" && rest[0] !== "exchange") return false;
+
+  let idx = 1;
+  if (version === "poe2" && rest[idx]?.toLowerCase() === "poe2") {
+    idx += 1;
+  }
+  const league = rest[idx];
+  const slug = rest[idx + 1];
+  return Boolean(league && slug && rest[idx + 2]?.toLowerCase() === "live");
 }
 
 export function buildTradeUrl(location: TradeLocation, activeLeagueOverride?: string): string {
@@ -129,12 +150,32 @@ export function subscribeLocationChange(cb: (loc: TradeLocation | null, url: str
     cb(parseTradeLocation(nextUrl), nextUrl);
   };
   const onEvent = () => notify();
+  const onVisibilityChange = () => {
+    if (typeof document === "undefined" || !document.hidden) {
+      notify();
+    }
+  };
   window.addEventListener("ptb:location-change", onEvent);
   window.addEventListener("popstate", onEvent);
   window.addEventListener("hashchange", onEvent);
+  window.addEventListener("focus", onEvent);
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", onVisibilityChange);
+  }
+  const nav = (window as unknown as { navigation?: EventTarget }).navigation;
+  if (nav && typeof nav.addEventListener === "function") {
+    nav.addEventListener("currententrychange", onEvent);
+  }
   return () => {
     window.removeEventListener("ptb:location-change", onEvent);
     window.removeEventListener("popstate", onEvent);
     window.removeEventListener("hashchange", onEvent);
+    window.removeEventListener("focus", onEvent);
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    }
+    if (nav && typeof nav.removeEventListener === "function") {
+      nav.removeEventListener("currententrychange", onEvent);
+    }
   };
 }

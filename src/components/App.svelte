@@ -132,23 +132,31 @@
     const unsubSync = subscribeLastSyncAt((ts) => {
       lastSyncAt = ts;
     });
-    const unsubLoc = subscribeLocationChange((loc) => {
+    const unsubLoc = subscribeLocationChange((loc, url) => {
       activeLocation = loc;
       coordinator.onSettingsOrLeagueChanged(settings);
-      titleSync.updateContext(loc, trades);
+      titleSync.updateContext(loc, trades, url);
       startHighlightWatcherIfNeeded();
     });
 
     // Listen for MAIN-world direct affix "+" / "−" action results
     const onAffixActionResult = (ev: Event) => {
-      const ce = ev as CustomEvent<{ action?: "add" | "exclude"; status?: AffixPlanStatus }>;
+      const ce = ev as CustomEvent<{
+        action?: "add" | "exclude";
+        status?: AffixPlanStatus;
+        moved?: boolean;
+      }>;
       const action = ce.detail?.action === "exclude" ? "exclude" : "add";
       const status = ce.detail?.status ?? "unavailable";
       if (status === "complete") {
-        showHostToast(
-          t(action === "exclude" ? "searchTools.status.excluded" : "searchTools.status.added"),
-          "success"
-        );
+        const key = ce.detail?.moved
+          ? action === "exclude"
+            ? "searchTools.status.movedToExclude"
+            : "searchTools.status.movedToAdd"
+          : action === "exclude"
+            ? "searchTools.status.excluded"
+            : "searchTools.status.added";
+        showHostToast(t(key), "success");
         return;
       }
       if (status === "duplicate") {

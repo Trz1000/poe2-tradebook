@@ -2,7 +2,9 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createMemoryStorage } from "@/lib/services/storage-adapter";
 import {
+  FOLDER_UNDO_DURATION_MS,
   PendingDeleteQueue,
+  UNDO_DURATION_MS,
   computeInitialDepleteDelayMs,
   depleteBar,
   makePendingDeleteId,
@@ -11,7 +13,7 @@ import {
 import type { PendingDeleteEntry } from "@/lib/services/types";
 
 describe("Persistent Pending Delete Queue", () => {
-  it("schedules 5s undo, cancels cleanly on Undo, and prevents cancel while committing", async () => {
+  it("schedules 3s undo, cancels cleanly on Undo, and prevents cancel while committing", async () => {
     const { area } = createMemoryStorage();
     let now = 1000;
     const committed: string[] = [];
@@ -31,7 +33,9 @@ describe("Persistent Pending Delete Queue", () => {
       itemId: "trd_1",
       title: "Cold Jewels"
     });
-    assert.equal(entry.expiresAt, 6000);
+    assert.equal(UNDO_DURATION_MS, 3000);
+    assert.equal(entry.durationMs, 3000);
+    assert.equal(entry.expiresAt, 4000);
     assert.equal(entry.status, "pending");
 
     const cancelled = await queue.cancel(entry.id);
@@ -45,10 +49,129 @@ describe("Persistent Pending Delete Queue", () => {
       itemId: "pin_9",
       title: "Astramentis"
     });
+    assert.equal(pinEntry.durationMs, 3000);
+    assert.equal(pinEntry.expiresAt, 4000);
     await area.set({
       "ptb:pending-deletes": [{ ...pinEntry, status: "committing" } satisfies PendingDeleteEntry]
     });
     assert.equal(await queue.cancel(pinEntry.id), false);
+    queue.dispose();
+  });
+
+  it("schedules 10s undo for bookmark folders, cancels cleanly, and blocks cancel while committing", async () => {
+    const { area } = createMemoryStorage();
+    const queue = new PendingDeleteQueue({
+      store: area,
+      commit: async () => {},
+      now: () => 1000,
+      setTimeoutFn: () => 0 as unknown as ReturnType<typeof setTimeout>,
+      clearTimeoutFn: () => {}
+    });
+
+    const folderEntry = await queue.schedule({
+      kind: "bookmark-folder",
+      scopeId: "poe2",
+      itemId: "fld_root",
+      title: "Mapping"
+    });
+    assert.equal(FOLDER_UNDO_DURATION_MS, 10_000);
+    assert.equal(folderEntry.durationMs, 10_000);
+    assert.equal(folderEntry.expiresAt, 11_000);
+    assert.equal(folderEntry.status, "pending");
+
+    assert.equal(await queue.cancel(folderEntry.id), true);
+    assert.equal((await readPendingDeletes(area)).length, 0);
+
+    const committingFolder = await queue.schedule({
+      kind: "bookmark-folder",
+      scopeId: "poe2",
+      itemId: "fld_busy",
+      title: "Crafting"
+    });
+    await area.set({
+      "ptb:pending-deletes": [
+        { ...committingFolder, status: "committing" } satisfies PendingDeleteEntry
+      ]
+    });
+    assert.equal(await queue.cancel(committingFolder.id), false);
+    queue.dispose();
+  });
+
+  it("cleans up pending descendant folder and trade entries on folder cascade commit without disrupting committing siblings", async () => {
+    const { area } = createMemoryStorage();
+    let now = 1000;
+    const committed: string[] = [];
+    const queue = new PendingDeleteQueue({
+      store: area,
+      commit: async (e) => {
+        committed.push(e.id);
+        if (e.itemId === "fld_root") {
+          return { removedFolderIds: ["fld_root", "fld_child", "fld_grand"] };
+        }
+        return undefined;
+      },
+      now: () => now,
+      setTimeoutFn: () => 0 as unknown as ReturnType<typeof setTimeout>,
+      clearTimeoutFn: () => {}
+    });
+
+    // Root folder due at t=11_000
+    await queue.schedule({
+      kind: "bookmark-folder",
+      scopeId: "poe2",
+      itemId: "fld_root",
+      title: "Root"
+    });
+    // Descendant folder still pending (due at t=16_000) -> should be cleaned up
+    now = 6000;
+    await queue.schedule({
+      kind: "bookmark-folder",
+      scopeId: "poe2",
+      itemId: "fld_child",
+      title: "Child"
+    });
+    // Trade inside descendant still pending (due at t=12_000) -> should be cleaned up
+    now = 9000;
+    await queue.schedule({
+      kind: "bookmark-trade",
+      scopeId: "fld_grand",
+      itemId: "trd_pending_child",
+      title: "Pending Child Trade"
+    });
+    // Trade inside descendant already due (expiresAt=11_000) -> marked committing, settles cleanly
+    now = 8000;
+    const dueTrade = await queue.schedule({
+      kind: "bookmark-trade",
+      scopeId: "fld_child",
+      itemId: "trd_due_child",
+      title: "Due Child Trade"
+    });
+    // Unrelated folder and trade -> must remain untouched
+    now = 7000;
+    const otherFolder = await queue.schedule({
+      kind: "bookmark-folder",
+      scopeId: "poe2",
+      itemId: "fld_other",
+      title: "Other"
+    });
+    now = 9500;
+    const otherTrade = await queue.schedule({
+      kind: "bookmark-trade",
+      scopeId: "fld_other",
+      itemId: "trd_other",
+      title: "Other Trade"
+    });
+
+    now = 11_000;
+    const count = await queue.sweepDue();
+    assert.equal(count, 2);
+    assert.deepEqual(committed, [
+      makePendingDeleteId("bookmark-folder", "poe2", "fld_root"),
+      dueTrade.id
+    ]);
+
+    const remainingIds = (await readPendingDeletes(area)).map((e) => e.id).sort();
+    assert.deepEqual(remainingIds, [otherFolder.id, otherTrade.id].sort());
     queue.dispose();
   });
 
@@ -96,14 +219,14 @@ describe("Persistent Pending Delete Queue", () => {
     });
     q1.dispose(); // Simulates tab navigation / teardown mid-countdown
 
-    // New page loads at t=12_000 (3s remaining)
-    now = 12_000;
+    // New page loads at t=11_000 (2s remaining of 3s duration)
+    now = 11_000;
     const rehydrated = await readPendingDeletes(area);
     assert.equal(rehydrated.length, 1);
-    assert.equal(rehydrated[0].expiresAt - now, 3000);
+    assert.equal(rehydrated[0].expiresAt - now, 2000);
 
-    // Background wakes at t=15_500 after expiry with no tab open
-    now = 15_500;
+    // Background wakes at t=13_500 after expiry with no tab open
+    now = 13_500;
     const bgQueue = new PendingDeleteQueue({
       store: area,
       commit: async (e) => {

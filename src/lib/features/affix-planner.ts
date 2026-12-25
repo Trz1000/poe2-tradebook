@@ -22,6 +22,7 @@ export interface AffixPlanResult {
   status: AffixPlanStatus;
   groups?: StatGroup[];
   targetGroupIndex?: number;
+  moved?: boolean;
 }
 
 function cloneStatGroups(groups: StatGroup[]): StatGroup[] {
@@ -108,6 +109,60 @@ function isSameStat(a: StatFilterEntry, statId: string): boolean {
   return optA === right.option;
 }
 
+export function getAffixFilterState(
+  groups: StatGroup[],
+  statIdRaw: string
+): { inAnd: boolean; inNot: boolean } {
+  const statId = normalizeStatId(statIdRaw);
+  if (!statId) return { inAnd: false, inNot: false };
+
+  let inAnd = false;
+  let inNot = false;
+  for (const g of groups) {
+    if (!g || g.disabled) continue;
+    const filters = g.filters ?? [];
+    if (g.type === "and" && !inAnd) {
+      inAnd = filters.some((f) => Boolean(f) && !f.disabled && isSameStat(f, statId));
+    } else if (g.type === "not" && !inNot) {
+      inNot = filters.some((f) => Boolean(f) && !f.disabled && isSameStat(f, statId));
+    }
+    if (inAnd && inNot) break;
+  }
+  return { inAnd, inNot };
+}
+
+function hasActiveStatInGroup(group: StatGroup, statId: string): boolean {
+  return (group.filters ?? []).some((f) => Boolean(f) && !f.disabled && isSameStat(f, statId));
+}
+
+function removeActiveStatFromGroups(
+  groups: StatGroup[],
+  groupType: "and" | "not",
+  statId: string
+): boolean {
+  let removed = false;
+  for (const g of groups) {
+    if (!g || g.disabled || g.type !== groupType) continue;
+    const filters = g.filters ?? [];
+    const next = filters.filter((f) => !(Boolean(f) && !f.disabled && isSameStat(f, statId)));
+    if (next.length !== filters.length) {
+      g.filters = next;
+      removed = true;
+    }
+  }
+  return removed;
+}
+
+function hasActiveStatInNonAndPositiveGroups(groups: StatGroup[], statId: string): boolean {
+  return groups.some(
+    (g) =>
+      Boolean(g) &&
+      !g.disabled &&
+      (g.type === "count" || g.type === "weight" || g.type === "weight2") &&
+      hasActiveStatInGroup(g, statId)
+  );
+}
+
 function hasOppositeInGroups(
   groups: StatGroup[],
   targetType: StatGroupType,
@@ -190,8 +245,16 @@ export function planAffixInclusion(groups: StatGroup[], statIdRaw: string): Affi
   if (!statId) return { status: "invalid" };
 
   const cloned = cloneStatGroups(groups);
-  if (hasOppositeInGroups(cloned, "and", statId)) {
-    return { status: "opposite" };
+  const moved = removeActiveStatFromGroups(cloned, "not", statId);
+
+  const existingAndIdx = cloned.findIndex(
+    (g) => g.type === "and" && !g.disabled && hasActiveStatInGroup(g, statId)
+  );
+  if (existingAndIdx !== -1) {
+    if (moved) {
+      return { status: "complete", groups: cloned, targetGroupIndex: existingAndIdx, moved: true };
+    }
+    return { status: "duplicate" };
   }
 
   const andIdx = cloned.findIndex((g) => g.type === "and" && !g.disabled);
@@ -199,16 +262,23 @@ export function planAffixInclusion(groups: StatGroup[], statIdRaw: string): Affi
 
   if (andIdx === -1) {
     cloned.push({ type: "and", filters: [entry], disabled: false });
-    return { status: "complete", groups: cloned, targetGroupIndex: cloned.length - 1 };
+    return {
+      status: "complete",
+      groups: cloned,
+      targetGroupIndex: cloned.length - 1,
+      ...(moved ? { moved: true } : {})
+    };
   }
 
   const group = cloned[andIdx];
   const filters = group.filters ?? (group.filters = []);
-  if (filters.some((f) => !f.disabled && isSameStat(f, statId))) {
-    return { status: "duplicate" };
-  }
   filters.push(entry);
-  return { status: "complete", groups: cloned, targetGroupIndex: andIdx };
+  return {
+    status: "complete",
+    groups: cloned,
+    targetGroupIndex: andIdx,
+    ...(moved ? { moved: true } : {})
+  };
 }
 
 export function planAffixExclusion(groups: StatGroup[], statIdRaw: string): AffixPlanResult {
@@ -216,8 +286,20 @@ export function planAffixExclusion(groups: StatGroup[], statIdRaw: string): Affi
   if (!statId) return { status: "invalid" };
 
   const cloned = cloneStatGroups(groups);
-  if (hasOppositeInGroups(cloned, "not", statId)) {
+  if (hasActiveStatInNonAndPositiveGroups(cloned, statId)) {
     return { status: "opposite" };
+  }
+
+  const moved = removeActiveStatFromGroups(cloned, "and", statId);
+
+  const existingNotIdx = cloned.findIndex(
+    (g) => g.type === "not" && !g.disabled && hasActiveStatInGroup(g, statId)
+  );
+  if (existingNotIdx !== -1) {
+    if (moved) {
+      return { status: "complete", groups: cloned, targetGroupIndex: existingNotIdx, moved: true };
+    }
+    return { status: "duplicate" };
   }
 
   const notIdx = cloned.findIndex((g) => g.type === "not" && !g.disabled);
@@ -225,16 +307,23 @@ export function planAffixExclusion(groups: StatGroup[], statIdRaw: string): Affi
 
   if (notIdx === -1) {
     cloned.push({ type: "not", filters: [entry], disabled: false });
-    return { status: "complete", groups: cloned, targetGroupIndex: cloned.length - 1 };
+    return {
+      status: "complete",
+      groups: cloned,
+      targetGroupIndex: cloned.length - 1,
+      ...(moved ? { moved: true } : {})
+    };
   }
 
   const group = cloned[notIdx];
   const filters = group.filters ?? (group.filters = []);
-  if (filters.some((f) => !f.disabled && isSameStat(f, statId))) {
-    return { status: "duplicate" };
-  }
   filters.push(entry);
-  return { status: "complete", groups: cloned, targetGroupIndex: notIdx };
+  return {
+    status: "complete",
+    groups: cloned,
+    targetGroupIndex: notIdx,
+    ...(moved ? { moved: true } : {})
+  };
 }
 
 export function computeGroupsSignature(groups: StatGroup[]): string {

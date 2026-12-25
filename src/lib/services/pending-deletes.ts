@@ -7,7 +7,16 @@ import {
   type StorageLike
 } from "./storage-adapter";
 
-export const UNDO_DURATION_MS = 5000;
+export const UNDO_DURATION_MS = 3000;
+export const FOLDER_UNDO_DURATION_MS = 10000;
+
+export function getDefaultUndoDurationMs(kind: PendingDeleteKind): number {
+  return kind === "bookmark-folder" ? FOLDER_UNDO_DURATION_MS : UNDO_DURATION_MS;
+}
+
+export interface PendingDeleteCommitResult {
+  removedFolderIds?: string[];
+}
 
 export function computeInitialDepleteDelayMs(
   startedAt: number,
@@ -88,7 +97,9 @@ export interface ScheduleDeleteInput {
  */
 export class PendingDeleteQueue {
   private readonly store: StorageLike;
-  private readonly commitHandler: (entry: PendingDeleteEntry) => Promise<void>;
+  private readonly commitHandler: (
+    entry: PendingDeleteEntry
+  ) => Promise<PendingDeleteCommitResult | void>;
   private readonly onSettled?: (remaining: PendingDeleteEntry[]) => void;
   private readonly now: () => number;
   private readonly scheduleTimerFn: (delayMs: number, cb: () => void) => ReturnType<typeof setTimeout>;
@@ -99,7 +110,7 @@ export class PendingDeleteQueue {
 
   constructor(options: {
     store: StorageLike;
-    commit: (entry: PendingDeleteEntry) => Promise<void>;
+    commit: (entry: PendingDeleteEntry) => Promise<PendingDeleteCommitResult | void>;
     onSettled?: (remaining: PendingDeleteEntry[]) => void;
     now?: () => number;
     setTimeoutFn?: (delayMs: number, cb: () => void) => ReturnType<typeof setTimeout>;
@@ -132,7 +143,7 @@ export class PendingDeleteQueue {
         return existing;
       }
       const startedAt = this.now();
-      const durationMs = input.durationMs ?? UNDO_DURATION_MS;
+      const durationMs = input.durationMs ?? getDefaultUndoDurationMs(input.kind);
       const entry: PendingDeleteEntry = {
         id,
         kind: input.kind,
@@ -199,12 +210,22 @@ export class PendingDeleteQueue {
 
         for (const item of due) {
           try {
-            await this.commitHandler(item);
+            const result = await this.commitHandler(item);
             committed += 1;
+            const removedFolders =
+              result?.removedFolderIds && result.removedFolderIds.length > 0
+                ? new Set(result.removedFolderIds)
+                : null;
             const latest = await readPendingDeletes(this.store);
             await writePendingDeletes(
               this.store,
-              latest.filter((e) => e.id !== item.id)
+              latest.filter((e) => {
+                if (e.id === item.id) return false;
+                if (!removedFolders || e.status !== "pending") return true;
+                if (e.kind === "bookmark-trade" && removedFolders.has(e.scopeId)) return false;
+                if (e.kind === "bookmark-folder" && removedFolders.has(e.itemId)) return false;
+                return true;
+              })
             );
           } catch (err) {
             // Reset to pending so transient error does not poison queue permanently
@@ -302,7 +323,7 @@ export async function schedulePendingDelete(input: ScheduleDeleteInput): Promise
   if (existing) return existing;
 
   const startedAt = Date.now();
-  const durationMs = input.durationMs ?? UNDO_DURATION_MS;
+  const durationMs = input.durationMs ?? getDefaultUndoDurationMs(input.kind);
   const entry: PendingDeleteEntry = {
     id,
     kind: input.kind,
