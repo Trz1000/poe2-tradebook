@@ -1,0 +1,220 @@
+/* MAIN-world minimal CSS for PoE 2 affix + / - right-gutter controls */
+.item-mod.el-has-affix {
+  position: relative;
+  padding-left: 36px;
+  padding-right: 36px;
+}
+
+.el-affix-actions {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  z-index: 4;
+}
+
+.item-mod:hover > .el-affix-actions,
+.item-mod:focus-within > .el-affix-actions,
+.el-affix-actions:focus-within {
+  opacity: 1;
+}
+
+.el-affix-btn {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid rgba(180, 154, 112, 0.28);
+  border-radius: 3px;
+  background: rgba(12, 13, 16, 0.88);
+  color: rgba(232, 224, 208, 0.78);
+  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  font-size: 12px;
+  line-height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.el-affix-btn--add:hover,
+.el-affix-btn--add:focus-visible {
+  color: #a5d7a4;
+  border-color: rgba(165, 215, 164, 0.6);
+  background: rgba(30, 77, 30, 0.52);
+  outline: none;
+}
+
+.el-affix-btn--exclude:hover,
+.el-affix-btn--exclude:focus-visible {
+  color: #e7a299;
+  border-color: rgba(231, 162, 153, 0.6);
+  background: rgba(109, 28, 28, 0.52);
+  outline: none;
+}
+
+.el-affix-btn--flash-ok {
+  color: #b7ebba;
+  border-color: rgba(165, 215, 164, 0.82);
+  background: rgba(34, 96, 38, 0.72);
+  box-shadow: 0 0 6px rgba(132, 209, 134, 0.45);
+  animation: el-affix-pulse-ok 0.55s ease;
+}
+
+.el-affix-btn--flash-err {
+  color: #f4b7ae;
+  border-color: rgba(231, 162, 153, 0.82);
+  background: rgba(126, 30, 30, 0.72);
+  box-shadow: 0 0 6px rgba(226, 118, 108, 0.45);
+  animation: el-affix-pulse-err 0.55s ease;
+}
+
+@keyframes el-affix-pulse-ok {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@keyframes el-affix-pulse-err {
+  0% { transform: translateX(0); }
+  25% { transform: translateX(-1px); }
+  50% { transform: translateX(1px); }
+  75% { transform: translateX(-1px); }
+  100% { transform: translateX(0); }
+}
+
+/* Stat filter drag-and-drop (dark-obsidian & antique-gold) */
+.filter.el-stat-draggable {
+  position: relative;
+  padding-left: 16px;
+}
+
+.el-stat-drag-handle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(212, 180, 124, 0.38);
+  opacity: 0.55;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  z-index: 3;
+  transition: opacity 0.12s ease, color 0.12s ease;
+}
+
+.filter.el-stat-draggable:hover > .el-stat-drag-handle,
+.filter.el-stat-draggable:focus-within > .el-stat-drag-handle,
+.el-stat-drag-handle:hover {
+  opacity: 1;
+  color: #e6be74;
+}
+
+.filter.el-stat-dragging-source {
+  opacity: 0.28;
+  outline: 1px dashed rgba(212, 180, 124, 0.48);
+  outline-offset: -1px;
+}
+
+.el-stat-drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 900050;
+  margin: 0;
+  padding: 2px 6px 2px 18px;
+  pointer-events: none;
+  opacity: 0.94;
+  color: #ede7db;
+  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  font-size: 12px;
+  background: rgba(16, 17, 21, 0.96);
+  border: 1px solid rgba(230, 190, 116, 0.65);
+  border-radius: 3px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.62);
+  will-change: transform;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.el-stat-drag-ghost .filter-body {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 26px;
+}
+
+.el-stat-drag-ghost .filter-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.el-stat-drag-ghost input {
+  width: 52px;
+  background: #0c0d11;
+  border: 1px solid rgba(212, 180, 124, 0.25);
+  color: #ede7db;
+  font-size: 11px;
+  padding: 2px 4px;
+}
+
+.el-stat-drop-target {
+  outline: 1px solid rgba(230, 190, 116, 0.44);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.el-stat-drop-indicator {
+  position: fixed;
+  z-index: 900060;
+  height: 2px;
+  background: #e6be74;
+  box-shadow: 0 0 8px rgba(230, 190, 116, 0.72);
+  pointer-events: none;
+  border-radius: 1px;
+}
+
+.el-stat-drop-indicator::before {
+  content: "";
+  position: absolute;
+  left: -3px;
+  top: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #e6be74;
+  box-shadow: 0 0 6px rgba(230, 190, 116, 0.85);
+}
+
+.el-stat-dragging-active,
+.el-stat-dragging-active * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .el-affix-actions,
+  .el-affix-btn,
+  .el-stat-drag-handle {
+    transition: none;
+  }
+
+  .el-affix-btn--flash-ok,
+  .el-affix-btn--flash-err {
+    animation: none;
+  }
+}

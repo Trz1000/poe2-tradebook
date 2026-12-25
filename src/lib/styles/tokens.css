@@ -1,0 +1,162 @@
+:root,
+.el-root {
+  /* Surfaces */
+  --el-bg-base: #09090b;
+  --el-bg-toolbar: #0c0d11;
+  --el-bg-header: linear-gradient(180deg, #14151a 0%, #0d0e12 100%);
+  --el-bg-elevated: #0f1014;
+  --el-bg-card: linear-gradient(180deg, #131419 0%, #0f1014 100%);
+  --el-bg-folder-root: linear-gradient(180deg, #1d1a14 0%, #121110 100%);
+  --el-bg-folder-root-hover: linear-gradient(180deg, #221e17 0%, #161411 100%);
+  --el-bg-folder-root-open: linear-gradient(180deg, #252017 0%, #151310 100%);
+  --el-bg-subfolder: #090a0d;
+  --el-bg-pinned: #0b0c0f;
+  --el-bg-pinned-header: linear-gradient(180deg, rgba(180, 154, 112, 0.1) 0%, rgba(16, 15, 13, 0.96) 100%);
+  --el-bg-popover: #101114;
+  --el-bg-input: #0d0e11;
+  --el-bg-subtle: rgba(236, 230, 218, 0.03);
+  --el-bg-hover: rgba(200, 176, 138, 0.085);
+
+  /* Typography */
+  --el-font-display: "FontinSmallcaps", serif;
+  --el-font-body: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --el-text-scale: 1;
+
+  /* Text colors */
+  --el-text-primary: #ede7db;
+  --el-text-secondary: #d4ccbd;
+  --el-text-muted: rgba(237, 231, 219, 0.56);
+  --el-text-dim: rgba(237, 231, 219, 0.38);
+
+  /* Golds */
+  --el-gold-muted: #a8906a;
+  --el-gold-bright: #d2ba92;
+  --el-gold-warm: #e6be74;
+  --el-gold-glow: #f0cf8e;
+  --el-gold-folder: #e6c88a;
+  --el-gold-subfolder: #e2cfa8;
+  --el-gold-accent: #d8b46d;
+
+  /* Borders & Highlights */
+  --el-border-subtle: rgba(237, 231, 219, 0.08);
+  --el-border-gold: rgba(180, 154, 112, 0.22);
+  --el-border-gold-strong: rgba(212, 180, 124, 0.44);
+  --el-border-subfolder: rgba(180, 154, 112, 0.42);
+  --el-specular-top: inset 0 1px 0 rgba(255, 244, 220, 0.05);
+  --el-gold-top-hairline: linear-gradient(90deg, transparent, rgba(212, 180, 124, 0.42), transparent);
+  --el-shadow-popover: inset 0 1px 0 rgba(255, 244, 220, 0.05), 0 12px 28px rgba(0, 0, 0, 0.54);
+  --el-focus-ring: 0 0 0 1px rgba(212, 180, 124, 0.42), 0 0 0 3px rgba(180, 154, 112, 0.16);
+
+  /* Semantic states */
+  --el-done-border: #4ea860;
+  --el-done-bg: rgba(46, 122, 62, 0.11);
+  --el-done-text: #b9deb9;
+
+  --el-active-border: #e6be74;
+  --el-active-bg: linear-gradient(90deg, rgba(212, 180, 124, 0.17) 0%, rgba(212, 180, 124, 0.04) 100%);
+  --el-active-text: #fff1d0;
+
+  --el-delete-accent: #c95151;
+  --el-delete-bg: linear-gradient(90deg, rgba(130, 34, 34, 0.22), rgba(104, 28, 28, 0.1));
+  --el-delete-text: #f0a4a4;
+
+  --el-pin-undo-accent: #5ec492;
+  --el-pin-undo-bg: linear-gradient(90deg, rgba(46, 108, 78, 0.2), rgba(180, 154, 112, 0.08));
+  --el-pin-undo-text: #9de0be;
+
+  --el-flash-success: #1a4526;
+  --el-flash-alert: #662020;
+  --el-flash-info: #14253b;
+
+  --el-unique-glow: rgba(198, 122, 54, 0.56);
+
+  /* Button themes */
+  --el-btn-gold-bg: linear-gradient(180deg, rgba(190, 160, 112, 0.2) 0%, rgba(130, 106, 70, 0.1) 100%);
+  --el-btn-gold-hover: linear-gradient(180deg, rgba(214, 182, 126, 0.28) 0%, rgba(160, 132, 88, 0.16) 100%);
+  --el-btn-blue-bg: rgba(26, 52, 84, 0.52);
+  --el-btn-blue-hover: rgba(36, 70, 110, 0.65);
+  --el-btn-red-bg: rgba(118, 30, 30, 0.28);
+  --el-btn-red-hover: rgba(150, 38, 38, 0.42);
+
+  /* Radii */
+  --el-radius-xs: 2px;
+  --el-radius-sm: 3px;
+  --el-radius-md: 5px;
+  --el-radius-lg: 6px;
+  --el-radius-pill: 999px;
+
+  /* Z-index tiers */
+  --el-z-sidebar: 900000;
+  --el-z-portal: 900100;
+  --el-z-flash: 900200;
+  --el-z-modal: 900300;
+}
+
+.el-root,
+.el-root *,
+.el-portal-menu,
+.el-portal-menu *,
+.el-modal-backdrop,
+.el-modal-backdrop * {
+  box-sizing: border-box;
+}
+
+.el-root {
+  font-family: var(--el-font-body);
+  font-size: calc(12px * var(--el-text-scale, 1));
+  line-height: 1.4;
+  color: var(--el-text-primary);
+}
+
+.el-root ::-webkit-scrollbar,
+.el-scroll::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.el-root ::-webkit-scrollbar-track,
+.el-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.el-root ::-webkit-scrollbar-thumb,
+.el-scroll::-webkit-scrollbar-thumb {
+  background: rgba(180, 154, 112, 0.22);
+  border-radius: var(--el-radius-pill);
+}
+
+.el-root ::-webkit-scrollbar-thumb:hover,
+.el-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 180, 124, 0.42);
+}
+
+.el-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.el-display {
+  font-family: var(--el-font-display);
+  font-weight: 400;
+  font-variant-caps: normal;
+  letter-spacing: 0.03em;
+}
+
+@keyframes el-deplete {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .el-root *,
+  .el-portal-menu *,
+  .el-modal-backdrop * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

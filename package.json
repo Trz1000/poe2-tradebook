@@ -1,0 +1,43 @@
+{
+  "name": "poe2-tradebook",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dark-obsidian companion sidebar and trade tools for Path of Exile 2 Trade.",
+  "author": "Trz1000",
+  "homepage": "https://github.com/Trz1000/poe2-tradebook#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Trz1000/poe2-tradebook.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Trz1000/poe2-tradebook/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "build:chrome": "wxt build -b chrome --mv3",
+    "zip": "wxt zip -b chrome --mv3",
+    "prepare": "wxt prepare",
+    "typecheck": "tsc --noEmit && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test": "node scripts/run-tests.mjs",
+    "verify:build": "node scripts/verify-build.cjs chrome-mv3",
+    "release": "node scripts/package-release.cjs",
+    "icons:fetch": "python -B scripts/fetch-poe2-icons.py"
+  },
+  "dependencies": {
+    "lucide-static": "^1.96.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.308",
+    "@types/node": "^22.13.0",
+    "@wxt-dev/module-svelte": "^2.0.5",
+    "esbuild": "^0.25.0",
+    "linkedom": "^0.18.9",
+    "svelte": "^5.25.0",
+    "svelte-check": "^4.1.4",
+    "typescript": "^5.8.2",
+    "wxt": "^0.20.4"
+  }
+}

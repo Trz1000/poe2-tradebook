@@ -1,0 +1,16 @@
+# Changelog
+
+All notable changes to **PoE2 TradeBook** are documented in this file.
+
+## [1.0.0] - 2026-12-25
+
+### Added
+- Dark-obsidian and antique-gold Chrome MV3 companion sidebar for Path of Exile 2 Trade (`pathofexile.com/trade2` and `pathofexile2.com/trade`), with resizable docking (left/right), draggable minimized restore pill, and text scaling.
+- Nested bookmark folders (up to 3 levels), collapsible categories, drag-and-drop ordering, inline rename, multi-token filtering, Smart PoE 2 Item Icons, grouped PoE 2 folder icon picker, and archive/restore.
+- Persistent 5-second undo delete queue for bookmark trades and pinned items that survives search navigation, page reloads, and tab closes.
+- Pinned Items strip with compressed `H4sI...` trade search slug generation and scroll-and-glow jump-back.
+- Unified `28×28` Lucide result-row action bar restyling native Copy and Filter-by-Stats alongside Pin and optional PoeDB lookup.
+- Unified PoE 2 Copy Item formatter emitting advanced item text compatible with both Path of Building 2 (`Item.lua`) and Craft of Exile (`poe2Item`).
+- One-click PoE 2 affix `+`/`−` gutter controls (add to AND / exclude via NOT stat groups) plus drag-and-drop stat filter reordering within and between stat groups.
+- Quality of life enhancements: inline Mageblood `Legacy of X` effect descriptions with duplicate-stack scaling, auto-fuzzy (`~`) multiselect input prefixing, optional lazy `poe.ninja` equivalent currency pricing, and live-search tab title badges (`⚡` / `⚠️`).
+- Single-source CRDT oplog Chrome Sync with durable local journaling, JSON backup (`schema: 1`) export/import, and portable single-folder share-code export/import.

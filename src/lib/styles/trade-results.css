@@ -1,0 +1,423 @@
+/* Host page layout offsets when PoE2 TradeBook sidebar is docked */
+html.el-sidebar-docked-left body {
+  margin-left: var(--el-sidebar-offset, 440px) !important;
+  transition: margin-left 0.14s ease-out;
+}
+
+html.el-sidebar-docked-right body {
+  margin-right: var(--el-sidebar-offset, 440px) !important;
+  transition: margin-right 0.14s ease-out;
+}
+
+html.el-sidebar-docked-left .top-bar-container,
+html.el-sidebar-docked-left #top-bar {
+  left: var(--el-sidebar-offset, 440px) !important;
+  max-width: calc(100vw - var(--el-sidebar-offset, 440px)) !important;
+}
+
+html.el-sidebar-docked-right .top-bar-container,
+html.el-sidebar-docked-right #top-bar {
+  right: var(--el-sidebar-offset, 440px) !important;
+  max-width: calc(100vw - var(--el-sidebar-offset, 440px)) !important;
+}
+
+html.el-sidebar-docked-left .header,
+html.el-sidebar-docked-left .contents > .search-bar {
+  margin-left: 0 !important;
+}
+
+html.el-sidebar-docked-right .header,
+html.el-sidebar-docked-right .contents > .search-bar {
+  margin-right: 0 !important;
+}
+
+html.el-sidebar-dragging body {
+  transition: none !important;
+  user-select: none !important;
+}
+
+/* Unified .row > .left Trade Result Action Bar (item art on top, bottom-left framed buttons) */
+#trade .results .row > .left,
+.results .row > .left {
+  align-self: stretch !important;
+  display: flex !important;
+  flex-flow: row wrap !important;
+  align-items: flex-end !important;
+  align-content: stretch !important;
+  justify-content: flex-start !important;
+  column-gap: 10px !important;
+  row-gap: 6px !important;
+  padding: 10px 10px 8px 10px !important;
+  overflow: visible !important;
+}
+
+#trade .results .row > .left > .newItemContainer,
+.results .row > .left > .newItemContainer {
+  order: 0 !important;
+  flex: 0 0 100% !important;
+  align-self: center !important;
+  display: flex !important;
+  justify-content: center !important;
+  margin: 0 !important;
+}
+
+#trade .results .row > .left > .verifiedStatus,
+.results .row > .left > .verifiedStatus {
+  order: 1 !important;
+  flex: 0 0 100% !important;
+  align-self: flex-start !important;
+  text-align: center !important;
+}
+
+/* Hide GGG's native Vue-managed refresh button cleanly without DOM removal */
+#trade .results .row > .left > button.refresh,
+.results .row > .left > button.refresh {
+  display: none !important;
+}
+
+/* Keep natively hidden copy buttons hidden when PoE 2 Copy Item override is OFF */
+#trade .results .row > .left > button.copy[hidden]:not(.el-copy-enabled),
+#trade .results .row > .left > button.copy.hidden:not(.el-copy-enabled),
+#trade .results .row > .left > button.copy[style*="display: none"]:not(.el-copy-enabled),
+#trade .results .row > .left > button.copy[style*="display:none"]:not(.el-copy-enabled),
+html body .results .row > .left > button.copy[hidden]:not(.el-copy-enabled),
+html body .results .row > .left > button.copy.hidden:not(.el-copy-enabled),
+html body .results .row > .left > button.copy[style*="display: none"]:not(.el-copy-enabled),
+html body .results .row > .left > button.copy[style*="display:none"]:not(.el-copy-enabled) {
+  display: none !important;
+}
+
+#trade .results .row > .left > button.copy.el-copy-enabled,
+#trade .results .row > .left > button.copy:not([hidden]):not(.hidden),
+#trade .results .row > .left > button.searchBy,
+#trade .results .row > .left > button.el-row-action,
+html body .results .row > .left > button.copy.el-copy-enabled,
+html body .results .row > .left > button.copy:not([hidden]):not(.hidden),
+html body .results .row > .left > button.searchBy,
+html body .results .row > .left > button.el-row-action {
+  position: relative !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  inset: auto !important;
+  transform: none !important;
+  float: none !important;
+  align-self: flex-end !important;
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: rgba(15, 16, 20, 0.88) !important;
+  background-image: none !important;
+  border: 1px solid rgba(180, 154, 112, 0.3) !important;
+  border-radius: 5px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 244, 220, 0.06), 0 1px 3px rgba(0, 0, 0, 0.45) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: rgba(232, 224, 208, 0.84) !important;
+  overflow: visible !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  cursor: pointer;
+  transition: opacity 0.14s ease, color 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+  text-decoration: none !important;
+  flex: 0 0 auto !important;
+}
+
+#trade .results .row > .left > button.copy.el-copy-enabled,
+#trade .results .row > .left > button.copy:not([hidden]):not(.hidden),
+html body .results .row > .left > button.copy.el-copy-enabled,
+html body .results .row > .left > button.copy:not([hidden]):not(.hidden) {
+  order: 2 !important;
+}
+#trade .results .row > .left > button.searchBy,
+.results .row > .left > button.searchBy {
+  order: 3 !important;
+}
+#trade .results .row > .left > button.el-row-action--pin,
+.results .row > .left > button.el-row-action--pin {
+  order: 4 !important;
+}
+#trade .results .row > .left > button.el-row-action--poedb,
+.results .row > .left > button.el-row-action--poedb {
+  order: 5 !important;
+}
+
+/* Keep actions visible without hovering when enabled (default ON) */
+html.el-always-show-actions #trade .results .row > .left > button.copy.el-copy-enabled,
+html.el-always-show-actions #trade .results .row > .left > button.copy:not([hidden]):not(.hidden),
+html.el-always-show-actions #trade .results .row > .left > button.searchBy,
+html.el-always-show-actions #trade .results .row > .left > button.el-row-action,
+html.el-always-show-actions body .results .row > .left > button.copy.el-copy-enabled,
+html.el-always-show-actions body .results .row > .left > button.copy:not([hidden]):not(.hidden),
+html.el-always-show-actions body .results .row > .left > button.searchBy,
+html.el-always-show-actions body .results .row > .left > button.el-row-action {
+  visibility: visible !important;
+  opacity: 0.86 !important;
+  pointer-events: auto !important;
+}
+
+/* When Always show result actions is OFF, reveal on row hover/focus */
+#trade .results .row:hover > .left > button.copy.el-copy-enabled,
+#trade .results .row:focus-within > .left > button.copy.el-copy-enabled,
+#trade .results .row:hover > .left > button.copy:not([hidden]):not(.hidden),
+#trade .results .row:focus-within > .left > button.copy:not([hidden]):not(.hidden),
+#trade .results .row:hover > .left > button.searchBy,
+#trade .results .row:focus-within > .left > button.searchBy,
+#trade .results .row:hover > .left > button.el-row-action,
+#trade .results .row:focus-within > .left > button.el-row-action,
+html body .results .row:hover > .left > button.copy.el-copy-enabled,
+html body .results .row:focus-within > .left > button.copy.el-copy-enabled,
+html body .results .row:hover > .left > button.copy:not([hidden]):not(.hidden),
+html body .results .row:focus-within > .left > button.copy:not([hidden]):not(.hidden),
+html body .results .row:hover > .left > button.searchBy,
+html body .results .row:focus-within > .left > button.searchBy,
+html body .results .row:hover > .left > button.el-row-action,
+html body .results .row:focus-within > .left > button.el-row-action {
+  visibility: visible !important;
+  opacity: 0.85 !important;
+  pointer-events: auto !important;
+}
+
+#trade .results .row > .left > button.copy.el-copy-enabled:hover,
+#trade .results .row > .left > button.copy:not([hidden]):not(.hidden):hover,
+#trade .results .row > .left > button.searchBy:hover,
+#trade .results .row > .left > button.el-row-action:hover,
+#trade .results .row > .left > button.copy.el-copy-enabled:focus-visible,
+#trade .results .row > .left > button.copy:not([hidden]):not(.hidden):focus-visible,
+#trade .results .row > .left > button.searchBy:focus-visible,
+#trade .results .row > .left > button.el-row-action:focus-visible,
+html body .results .row > .left > button.copy.el-copy-enabled:hover,
+html body .results .row > .left > button.copy:not([hidden]):not(.hidden):hover,
+html body .results .row > .left > button.searchBy:hover,
+html body .results .row > .left > button.el-row-action:hover,
+html body .results .row > .left > button.copy.el-copy-enabled:focus-visible,
+html body .results .row > .left > button.copy:not([hidden]):not(.hidden):focus-visible,
+html body .results .row > .left > button.searchBy:focus-visible,
+html body .results .row > .left > button.el-row-action:focus-visible {
+  color: #f3d28a !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  background: rgba(34, 29, 21, 0.96) !important;
+  border-color: rgba(230, 190, 116, 0.72) !important;
+  box-shadow: 0 0 8px rgba(230, 190, 116, 0.22), inset 0 1px 0 rgba(255, 244, 220, 0.1) !important;
+  z-index: 20 !important;
+  outline: none;
+}
+
+#trade .results .row > .left > button.el-row-action.el-pinned,
+html body .results .row > .left > button.el-row-action.el-pinned {
+  color: #f0cf8e !important;
+  background: rgba(48, 38, 22, 0.92) !important;
+  border-color: rgba(230, 190, 116, 0.72) !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  box-shadow: 0 0 8px rgba(230, 190, 116, 0.28) !important;
+  filter: none !important;
+}
+
+#trade .results .row > .left > button.el-row-action[aria-disabled="true"],
+.results .row > .left > button.el-row-action[aria-disabled="true"] {
+  opacity: 0.28 !important;
+  cursor: not-allowed !important;
+}
+
+#trade .results .row > .left > button.copy::before,
+#trade .results .row > .left > button.searchBy::before,
+#trade .results .row > .left > button.copy:not([data-el-tooltip])::after,
+#trade .results .row > .left > button.searchBy:not([data-el-tooltip])::after,
+.results .row > .left > button.copy::before,
+.results .row > .left > button.searchBy::before,
+.results .row > .left > button.copy:not([data-el-tooltip])::after,
+.results .row > .left > button.searchBy:not([data-el-tooltip])::after {
+  content: none !important;
+  display: none !important;
+}
+
+#trade .results .row > .left > button[data-el-tooltip]::after,
+.results .row > .left > button[data-el-tooltip]::after {
+  content: attr(data-el-tooltip) !important;
+  display: block !important;
+  position: absolute !important;
+  left: 0 !important;
+  bottom: calc(100% + 7px) !important;
+  padding: 4px 8px !important;
+  border-radius: 4px !important;
+  border: 1px solid rgba(212, 180, 124, 0.5) !important;
+  background: rgba(12, 13, 17, 0.96) !important;
+  color: #f2e8d5 !important;
+  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0.01em !important;
+  white-space: nowrap !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 244, 220, 0.08) !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transform: translateY(3px) !important;
+  transition: opacity 0.1s ease, transform 0.1s ease, visibility 0.1s ease !important;
+  pointer-events: none !important;
+  z-index: 40 !important;
+}
+
+#trade .results .row > .left > button[data-el-tooltip]:hover::after,
+#trade .results .row > .left > button[data-el-tooltip]:focus-visible::after,
+.results .row > .left > button[data-el-tooltip]:hover::after,
+.results .row > .left > button[data-el-tooltip]:focus-visible::after {
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: translateY(0) !important;
+}
+
+#trade .results .row > .left > button.copy svg,
+#trade .results .row > .left > button.searchBy svg,
+#trade .results .row > .left > button.el-row-action svg,
+.results .row > .left > button.copy svg,
+.results .row > .left > button.searchBy svg,
+.results .row > .left > button.el-row-action svg {
+  width: 15px !important;
+  height: 15px !important;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  pointer-events: none;
+  display: block;
+}
+
+/* Equivalent pricing inline badge */
+#trade .results .row .right .price .el-equiv-price,
+.results .row .right .price .el-equiv-price,
+.el-equiv-price {
+  margin-top: 4px !important;
+  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif !important;
+  font-size: 11px !important;
+  color: rgba(232, 224, 208, 0.72) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-wrap: wrap !important;
+  gap: 5px !important;
+  line-height: 1.3 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.el-equiv-price .el-equiv-label {
+  color: rgba(212, 180, 124, 0.82);
+}
+
+.el-equiv-price .el-equiv-part {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+}
+
+#trade .results .row .right .price .el-equiv-price img,
+.results .row .right .price .el-equiv-price img,
+.el-equiv-price img {
+  width: 16px !important;
+  height: 16px !important;
+  min-width: 16px !important;
+  min-height: 16px !important;
+  max-width: 16px !important;
+  max-height: 16px !important;
+  object-fit: contain !important;
+  aspect-ratio: 1 / 1 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: inline-block !important;
+  vertical-align: middle !important;
+  flex-shrink: 0 !important;
+}
+
+/* Mageblood Legacy of X inline gray subtext below mod */
+.el-legacy-hint {
+  display: block !important;
+  margin: 0 0 4px !important;
+  padding: 0 12px !important;
+  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif !important;
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  font-style: normal !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0.01em !important;
+  color: #938f86 !important;
+  text-align: center !important;
+  pointer-events: none;
+}
+
+.el-legacy-hint--dup {
+  color: #78746d !important;
+  font-style: italic !important;
+}
+
+.el-legacy-hint--summary {
+  color: #a89b82 !important;
+}
+
+/* Pinned item jump highlight pulse */
+@keyframes el-pinned-glow {
+  0% {
+    box-shadow: inset 0 0 0 2px rgba(230, 190, 116, 0.9), 0 0 22px rgba(230, 190, 116, 0.45);
+  }
+  50% {
+    box-shadow: inset 0 0 0 2px rgba(240, 207, 142, 0.7), 0 0 12px rgba(230, 190, 116, 0.25);
+  }
+  100% {
+    box-shadow: inset 0 0 0 0 rgba(230, 190, 116, 0), 0 0 0 rgba(230, 190, 116, 0);
+  }
+}
+
+.results .row.el-pinned-glow {
+  animation: el-pinned-glow 2s ease-out 1;
+}
+
+/* Host-side toast stack */
+.el-toast-container {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 900200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.el-toast {
+  padding: 7px 14px;
+  border-radius: 4px;
+  border: 1px solid rgba(212, 180, 124, 0.34);
+  color: #ede7db;
+  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  font-size: 12px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.52);
+  background: #14253b;
+}
+
+.el-toast--success {
+  background: #1a4526;
+  border-color: rgba(114, 196, 124, 0.45);
+}
+
+.el-toast--alert {
+  background: #662020;
+  border-color: rgba(224, 108, 108, 0.48);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.el-sidebar-docked-left body,
+  html.el-sidebar-docked-right body,
+  .results .row > .left > button,
+  .results .row > .left > button[data-el-tooltip]::after,
+  .results .row.el-pinned-glow {
+    transition: none !important;
+    animation: none !important;
+  }
+}

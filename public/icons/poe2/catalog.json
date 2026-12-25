@@ -1,0 +1,598 @@
+{
+  "currencies": [
+    {
+      "id": "currencies/exalted-orb",
+      "label": "Exalted Orb",
+      "path": "icons/poe2/currencies/exalted-orb.webp"
+    },
+    {
+      "id": "currencies/chaos-orb",
+      "label": "Chaos Orb",
+      "path": "icons/poe2/currencies/chaos-orb.webp"
+    },
+    {
+      "id": "currencies/divine-orb",
+      "label": "Divine Orb",
+      "path": "icons/poe2/currencies/divine-orb.webp"
+    },
+    {
+      "id": "currencies/mirror-of-kalandra",
+      "label": "Mirror of Kalandra",
+      "path": "icons/poe2/currencies/mirror-of-kalandra.webp"
+    },
+    {
+      "id": "currencies/orb-of-annulment",
+      "label": "Orb of Annulment",
+      "path": "icons/poe2/currencies/orb-of-annulment.webp"
+    },
+    {
+      "id": "currencies/orb-of-alchemy",
+      "label": "Orb of Alchemy",
+      "path": "icons/poe2/currencies/orb-of-alchemy.webp"
+    },
+    {
+      "id": "currencies/regal-orb",
+      "label": "Regal Orb",
+      "path": "icons/poe2/currencies/regal-orb.webp"
+    },
+    {
+      "id": "currencies/vaal-orb",
+      "label": "Vaal Orb",
+      "path": "icons/poe2/currencies/vaal-orb.webp"
+    },
+    {
+      "id": "currencies/orb-of-chance",
+      "label": "Orb of Chance",
+      "path": "icons/poe2/currencies/orb-of-chance.webp"
+    },
+    {
+      "id": "currencies/fracturing-orb",
+      "label": "Fracturing Orb",
+      "path": "icons/poe2/currencies/fracturing-orb.webp"
+    },
+    {
+      "id": "currencies/orb-of-transmutation",
+      "label": "Orb of Transmutation",
+      "path": "icons/poe2/currencies/orb-of-transmutation.webp"
+    },
+    {
+      "id": "currencies/orb-of-augmentation",
+      "label": "Orb of Augmentation",
+      "path": "icons/poe2/currencies/orb-of-augmentation.webp"
+    },
+    {
+      "id": "currencies/artificer-s-orb",
+      "label": "Artificer's Orb",
+      "path": "icons/poe2/currencies/artificer-s-orb.webp"
+    },
+    {
+      "id": "currencies/gemcutter-s-prism",
+      "label": "Gemcutter's Prism",
+      "path": "icons/poe2/currencies/gemcutter-s-prism.webp"
+    },
+    {
+      "id": "currencies/glassblower-s-bauble",
+      "label": "Glassblower's Bauble",
+      "path": "icons/poe2/currencies/glassblower-s-bauble.webp"
+    },
+    {
+      "id": "currencies/armourer-s-scrap",
+      "label": "Armourer's Scrap",
+      "path": "icons/poe2/currencies/armourer-s-scrap.webp"
+    },
+    {
+      "id": "currencies/blacksmith-s-whetstone",
+      "label": "Blacksmith's Whetstone",
+      "path": "icons/poe2/currencies/blacksmith-s-whetstone.webp"
+    },
+    {
+      "id": "currencies/arcanist-s-etcher",
+      "label": "Arcanist's Etcher",
+      "path": "icons/poe2/currencies/arcanist-s-etcher.webp"
+    },
+    {
+      "id": "currencies/scroll-of-wisdom",
+      "label": "Scroll of Wisdom",
+      "path": "icons/poe2/currencies/scroll-of-wisdom.webp"
+    },
+    {
+      "id": "currencies/hinekora-s-lock",
+      "label": "Hinekora's Lock",
+      "path": "icons/poe2/currencies/hinekora-s-lock.webp"
+    },
+    {
+      "id": "currencies/runes",
+      "label": "Runes",
+      "path": "icons/poe2/currencies/runes.webp"
+    },
+    {
+      "id": "currencies/forgemarks",
+      "label": "Forgemarks",
+      "path": "icons/poe2/currencies/forgemarks.webp"
+    },
+    {
+      "id": "currencies/verisium",
+      "label": "Verisium",
+      "path": "icons/poe2/currencies/verisium.webp"
+    }
+  ],
+  "ascendancies": [
+    {
+      "id": "ascendancies/druid1",
+      "label": "Oracle",
+      "classGroup": "Druid",
+      "path": "icons/poe2/ascendancies/druid1.webp"
+    },
+    {
+      "id": "ascendancies/druid2",
+      "label": "Shaman",
+      "classGroup": "Druid",
+      "path": "icons/poe2/ascendancies/druid2.webp"
+    },
+    {
+      "id": "ascendancies/duelist2",
+      "label": "Knight",
+      "classGroup": "Duelist",
+      "path": "icons/poe2/ascendancies/duelist2.webp"
+    },
+    {
+      "id": "ascendancies/duelist1",
+      "label": "Master at Arms",
+      "classGroup": "Duelist",
+      "path": "icons/poe2/ascendancies/duelist1.webp"
+    },
+    {
+      "id": "ascendancies/huntress1",
+      "label": "Amazon",
+      "classGroup": "Huntress",
+      "path": "icons/poe2/ascendancies/huntress1.webp"
+    },
+    {
+      "id": "ascendancies/huntress3",
+      "label": "Ritualist",
+      "classGroup": "Huntress",
+      "path": "icons/poe2/ascendancies/huntress3.webp"
+    },
+    {
+      "id": "ascendancies/huntress2",
+      "label": "Spirit Walker",
+      "classGroup": "Huntress",
+      "path": "icons/poe2/ascendancies/huntress2.webp"
+    },
+    {
+      "id": "ascendancies/mercenary3",
+      "label": "Gemling Legionnaire",
+      "classGroup": "Mercenary",
+      "path": "icons/poe2/ascendancies/mercenary3.webp"
+    },
+    {
+      "id": "ascendancies/mercenary1",
+      "label": "Tactician",
+      "classGroup": "Mercenary",
+      "path": "icons/poe2/ascendancies/mercenary1.webp"
+    },
+    {
+      "id": "ascendancies/mercenary2",
+      "label": "Witchhunter",
+      "classGroup": "Mercenary",
+      "path": "icons/poe2/ascendancies/mercenary2.webp"
+    },
+    {
+      "id": "ascendancies/monk3",
+      "label": "Acolyte of Chayula",
+      "classGroup": "Monk",
+      "path": "icons/poe2/ascendancies/monk3.webp"
+    },
+    {
+      "id": "ascendancies/monk2",
+      "label": "Invoker",
+      "classGroup": "Monk",
+      "path": "icons/poe2/ascendancies/monk2.webp"
+    },
+    {
+      "id": "ascendancies/monk1",
+      "label": "Martial Artist",
+      "classGroup": "Monk",
+      "path": "icons/poe2/ascendancies/monk1.webp"
+    },
+    {
+      "id": "ascendancies/ranger1",
+      "label": "Deadeye",
+      "classGroup": "Ranger",
+      "path": "icons/poe2/ascendancies/ranger1.webp"
+    },
+    {
+      "id": "ascendancies/ranger3",
+      "label": "Pathfinder",
+      "classGroup": "Ranger",
+      "path": "icons/poe2/ascendancies/ranger3.webp"
+    },
+    {
+      "id": "ascendancies/shadow1",
+      "label": "Assassin",
+      "classGroup": "Shadow",
+      "path": "icons/poe2/ascendancies/shadow1.webp"
+    },
+    {
+      "id": "ascendancies/shadow2",
+      "label": "Infiltrator",
+      "classGroup": "Shadow",
+      "path": "icons/poe2/ascendancies/shadow2.webp"
+    },
+    {
+      "id": "ascendancies/sorceress2",
+      "label": "Chronomancer",
+      "classGroup": "Sorceress",
+      "path": "icons/poe2/ascendancies/sorceress2.webp"
+    },
+    {
+      "id": "ascendancies/sorceress3",
+      "label": "Disciple of Varashta",
+      "classGroup": "Sorceress",
+      "path": "icons/poe2/ascendancies/sorceress3.webp"
+    },
+    {
+      "id": "ascendancies/sorceress1",
+      "label": "Stormweaver",
+      "classGroup": "Sorceress",
+      "path": "icons/poe2/ascendancies/sorceress1.webp"
+    },
+    {
+      "id": "ascendancies/warrior3",
+      "label": "Smith of Kitava",
+      "classGroup": "Warrior",
+      "path": "icons/poe2/ascendancies/warrior3.webp"
+    },
+    {
+      "id": "ascendancies/warrior1",
+      "label": "Titan",
+      "classGroup": "Warrior",
+      "path": "icons/poe2/ascendancies/warrior1.webp"
+    },
+    {
+      "id": "ascendancies/warrior2",
+      "label": "Warbringer",
+      "classGroup": "Warrior",
+      "path": "icons/poe2/ascendancies/warrior2.webp"
+    },
+    {
+      "id": "ascendancies/witch3b",
+      "label": "Abyssal Lich",
+      "classGroup": "Witch",
+      "path": "icons/poe2/ascendancies/witch3b.webp"
+    },
+    {
+      "id": "ascendancies/witch2",
+      "label": "Blood Mage",
+      "classGroup": "Witch",
+      "path": "icons/poe2/ascendancies/witch2.webp"
+    },
+    {
+      "id": "ascendancies/witch1",
+      "label": "Infernalist",
+      "classGroup": "Witch",
+      "path": "icons/poe2/ascendancies/witch1.webp"
+    },
+    {
+      "id": "ascendancies/witch3",
+      "label": "Lich",
+      "classGroup": "Witch",
+      "path": "icons/poe2/ascendancies/witch3.webp"
+    }
+  ],
+  "weapons": [
+    {
+      "id": "weapons/claw",
+      "label": "Claw",
+      "path": "icons/poe2/weapons/claw.webp"
+    },
+    {
+      "id": "weapons/dagger",
+      "label": "Dagger",
+      "path": "icons/poe2/weapons/dagger.webp"
+    },
+    {
+      "id": "weapons/one-hand-sword",
+      "label": "One-Hand Sword",
+      "path": "icons/poe2/weapons/one-hand-sword.webp"
+    },
+    {
+      "id": "weapons/one-hand-axe",
+      "label": "One-Hand Axe",
+      "path": "icons/poe2/weapons/one-hand-axe.webp"
+    },
+    {
+      "id": "weapons/one-hand-mace",
+      "label": "One-Hand Mace",
+      "path": "icons/poe2/weapons/one-hand-mace.webp"
+    },
+    {
+      "id": "weapons/spear",
+      "label": "Spear",
+      "path": "icons/poe2/weapons/spear.webp"
+    },
+    {
+      "id": "weapons/flail",
+      "label": "Flail",
+      "path": "icons/poe2/weapons/flail.webp"
+    },
+    {
+      "id": "weapons/two-hand-sword",
+      "label": "Two-Hand Sword",
+      "path": "icons/poe2/weapons/two-hand-sword.webp"
+    },
+    {
+      "id": "weapons/two-hand-axe",
+      "label": "Two-Hand Axe",
+      "path": "icons/poe2/weapons/two-hand-axe.webp"
+    },
+    {
+      "id": "weapons/two-hand-mace",
+      "label": "Two-Hand Mace",
+      "path": "icons/poe2/weapons/two-hand-mace.webp"
+    },
+    {
+      "id": "weapons/quarterstaff",
+      "label": "Quarterstaff",
+      "path": "icons/poe2/weapons/quarterstaff.webp"
+    },
+    {
+      "id": "weapons/talisman",
+      "label": "Talisman",
+      "path": "icons/poe2/weapons/talisman.webp"
+    },
+    {
+      "id": "weapons/bow",
+      "label": "Bow",
+      "path": "icons/poe2/weapons/bow.webp"
+    },
+    {
+      "id": "weapons/crossbow",
+      "label": "Crossbow",
+      "path": "icons/poe2/weapons/crossbow.webp"
+    },
+    {
+      "id": "weapons/wand",
+      "label": "Wand",
+      "path": "icons/poe2/weapons/wand.webp"
+    },
+    {
+      "id": "weapons/sceptre",
+      "label": "Sceptre",
+      "path": "icons/poe2/weapons/sceptre.webp"
+    },
+    {
+      "id": "weapons/staff",
+      "label": "Staff",
+      "path": "icons/poe2/weapons/staff.webp"
+    },
+    {
+      "id": "weapons/trap",
+      "label": "Trap",
+      "path": "icons/poe2/weapons/trap.webp"
+    }
+  ],
+  "armours": [
+    {
+      "id": "armours/helmet",
+      "label": "Helmet",
+      "path": "icons/poe2/armours/helmet.webp"
+    },
+    {
+      "id": "armours/body-armour",
+      "label": "Body Armour",
+      "path": "icons/poe2/armours/body-armour.webp"
+    },
+    {
+      "id": "armours/gloves",
+      "label": "Gloves",
+      "path": "icons/poe2/armours/gloves.webp"
+    },
+    {
+      "id": "armours/boots",
+      "label": "Boots",
+      "path": "icons/poe2/armours/boots.webp"
+    },
+    {
+      "id": "armours/tower-shield",
+      "label": "Tower Shield",
+      "path": "icons/poe2/armours/tower-shield.webp"
+    },
+    {
+      "id": "armours/targe",
+      "label": "Targe",
+      "path": "icons/poe2/armours/targe.webp"
+    },
+    {
+      "id": "armours/crest-shield",
+      "label": "Crest Shield",
+      "path": "icons/poe2/armours/crest-shield.webp"
+    },
+    {
+      "id": "armours/buckler",
+      "label": "Buckler",
+      "path": "icons/poe2/armours/buckler.webp"
+    },
+    {
+      "id": "armours/focus",
+      "label": "Focus",
+      "path": "icons/poe2/armours/focus.webp"
+    },
+    {
+      "id": "armours/quiver",
+      "label": "Quiver",
+      "path": "icons/poe2/armours/quiver.webp"
+    }
+  ],
+  "mechanics": [
+    {
+      "id": "mechanics/breach",
+      "label": "Breach",
+      "path": "icons/poe2/mechanics/breach.webp"
+    },
+    {
+      "id": "mechanics/delirium",
+      "label": "Delirium",
+      "path": "icons/poe2/mechanics/delirium.webp"
+    },
+    {
+      "id": "mechanics/ritual",
+      "label": "Ritual",
+      "path": "icons/poe2/mechanics/ritual.webp"
+    },
+    {
+      "id": "mechanics/expedition",
+      "label": "Expedition",
+      "path": "icons/poe2/mechanics/expedition.webp"
+    },
+    {
+      "id": "mechanics/abyss",
+      "label": "Abyss",
+      "path": "icons/poe2/mechanics/abyss.webp"
+    },
+    {
+      "id": "mechanics/essence",
+      "label": "Essence",
+      "path": "icons/poe2/mechanics/essence.webp"
+    },
+    {
+      "id": "mechanics/vaal",
+      "label": "Vaal",
+      "path": "icons/poe2/mechanics/vaal.webp"
+    }
+  ],
+  "tablets": [
+    {
+      "id": "tablets/precursortabletabyssunique1",
+      "label": "Abyss Unique 1",
+      "path": "icons/poe2/tablets/precursortabletabyssunique1.webp"
+    },
+    {
+      "id": "tablets/precursortabletboss",
+      "label": "Boss",
+      "path": "icons/poe2/tablets/precursortabletboss.webp"
+    },
+    {
+      "id": "tablets/precursortabletbreach",
+      "label": "Breach",
+      "path": "icons/poe2/tablets/precursortabletbreach.webp"
+    },
+    {
+      "id": "tablets/precursortabletbreachunique1",
+      "label": "Breach Unique 1",
+      "path": "icons/poe2/tablets/precursortabletbreachunique1.webp"
+    },
+    {
+      "id": "tablets/precursortabletdelirium",
+      "label": "Delirium",
+      "path": "icons/poe2/tablets/precursortabletdelirium.webp"
+    },
+    {
+      "id": "tablets/precursortabletdeliriumunique1",
+      "label": "Delirium Unique 1",
+      "path": "icons/poe2/tablets/precursortabletdeliriumunique1.webp"
+    },
+    {
+      "id": "tablets/precursortabletexpedition",
+      "label": "Expedition",
+      "path": "icons/poe2/tablets/precursortabletexpedition.webp"
+    },
+    {
+      "id": "tablets/precursortabletgeneric",
+      "label": "Generic",
+      "path": "icons/poe2/tablets/precursortabletgeneric.webp"
+    },
+    {
+      "id": "tablets/precursortabletgenericunique1",
+      "label": "Generic Unique 1",
+      "path": "icons/poe2/tablets/precursortabletgenericunique1.webp"
+    },
+    {
+      "id": "tablets/precursortabletgenericunique3",
+      "label": "Generic Unique 3",
+      "path": "icons/poe2/tablets/precursortabletgenericunique3.webp"
+    },
+    {
+      "id": "tablets/precursortabletmastereddomain",
+      "label": "Mastered Domain",
+      "path": "icons/poe2/tablets/precursortabletmastereddomain.webp"
+    },
+    {
+      "id": "tablets/precursortabletoverseerunique1",
+      "label": "Overseer Unique 1",
+      "path": "icons/poe2/tablets/precursortabletoverseerunique1.webp"
+    },
+    {
+      "id": "tablets/precursortabletoverseerunique2",
+      "label": "Overseer Unique 2",
+      "path": "icons/poe2/tablets/precursortabletoverseerunique2.webp"
+    },
+    {
+      "id": "tablets/precursortabletritual",
+      "label": "Ritual",
+      "path": "icons/poe2/tablets/precursortabletritual.webp"
+    },
+    {
+      "id": "tablets/precursortabletritualunique1",
+      "label": "Ritual Unique 1",
+      "path": "icons/poe2/tablets/precursortabletritualunique1.webp"
+    },
+    {
+      "id": "tablets/precursortabletvampireunique1",
+      "label": "Vampire Unique 1",
+      "path": "icons/poe2/tablets/precursortabletvampireunique1.webp"
+    }
+  ],
+  "misc": [
+    {
+      "id": "misc/gems",
+      "label": "Gems",
+      "path": "icons/poe2/misc/gems.webp"
+    },
+    {
+      "id": "misc/waystones",
+      "label": "Waystones",
+      "path": "icons/poe2/misc/waystones.webp"
+    },
+    {
+      "id": "misc/fragments",
+      "label": "Fragments",
+      "path": "icons/poe2/misc/fragments.webp"
+    },
+    {
+      "id": "misc/ring",
+      "label": "Ring",
+      "path": "icons/poe2/misc/ring.webp"
+    },
+    {
+      "id": "misc/amulet",
+      "label": "Amulet",
+      "path": "icons/poe2/misc/amulet.webp"
+    },
+    {
+      "id": "misc/belt",
+      "label": "Belt",
+      "path": "icons/poe2/misc/belt.webp"
+    },
+    {
+      "id": "misc/jewel",
+      "label": "Jewel",
+      "path": "icons/poe2/misc/jewel.webp"
+    },
+    {
+      "id": "misc/life-flask",
+      "label": "Life Flask",
+      "path": "icons/poe2/misc/life-flask.webp"
+    },
+    {
+      "id": "misc/mana-flask",
+      "label": "Mana Flask",
+      "path": "icons/poe2/misc/mana-flask.webp"
+    },
+    {
+      "id": "misc/charm",
+      "label": "Charm",
+      "path": "icons/poe2/misc/charm.webp"
+    }
+  ]
+}
