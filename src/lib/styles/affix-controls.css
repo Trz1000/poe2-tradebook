@@ -141,8 +141,13 @@
   }
 }
 
-/* Stat filter drag-and-drop (dark-obsidian & antique-gold) */
-.filter.el-stat-draggable {
+/* Stat filter drag-and-drop (dark-obsidian & antique-gold).
+   Style via :has(> .el-stat-drag-handle) and data-el-stat-* attributes in addition
+   to classes so Vue reactive :class patches (e.g. toggling a stat filter on/off)
+   cannot strip padding-left or drag-state styling. */
+.filter:not(.el-stat-drag-ghost):has(> .el-stat-drag-handle),
+.filter:not(.el-stat-drag-ghost)[data-el-stat-draggable="true"],
+.filter:not(.el-stat-drag-ghost).el-stat-draggable {
   position: relative;
   padding-left: 16px;
 }
@@ -165,6 +170,10 @@
   transition: opacity 0.12s ease, color 0.12s ease;
 }
 
+.filter:has(> .el-stat-drag-handle):hover > .el-stat-drag-handle,
+.filter:has(> .el-stat-drag-handle):focus-within > .el-stat-drag-handle,
+.filter[data-el-stat-draggable="true"]:hover > .el-stat-drag-handle,
+.filter[data-el-stat-draggable="true"]:focus-within > .el-stat-drag-handle,
 .filter.el-stat-draggable:hover > .el-stat-drag-handle,
 .filter.el-stat-draggable:focus-within > .el-stat-drag-handle,
 .el-stat-drag-handle:hover {
@@ -172,6 +181,7 @@
   color: #e6be74;
 }
 
+.filter[data-el-stat-dragging="true"],
 .filter.el-stat-dragging-source {
   opacity: 0.28;
   outline: 1px dashed rgba(212, 180, 124, 0.48);
@@ -224,6 +234,7 @@
   padding: 2px 4px;
 }
 
+.filter-group[data-el-stat-drop-target="true"],
 .el-stat-drop-target {
   outline: 1px solid rgba(230, 190, 116, 0.44);
   outline-offset: 2px;

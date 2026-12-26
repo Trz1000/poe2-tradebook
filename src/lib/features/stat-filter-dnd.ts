@@ -2,9 +2,12 @@ import { moveStatFilterInVue } from "../trade/vue-bridge";
 
 const HANDLE_CLASS = "el-stat-drag-handle";
 const DRAGGABLE_CLASS = "el-stat-draggable";
+const DRAGGABLE_ATTR = "data-el-stat-draggable";
 const SOURCE_CLASS = "el-stat-dragging-source";
+const SOURCE_ATTR = "data-el-stat-dragging";
 const GHOST_CLASS = "el-stat-drag-ghost";
 const DROP_TARGET_CLASS = "el-stat-drop-target";
+const DROP_TARGET_ATTR = "data-el-stat-drop-target";
 const INDICATOR_CLASS = "el-stat-drop-indicator";
 const ACTIVE_CLASS = "el-stat-dragging-active";
 
@@ -155,6 +158,9 @@ export function scanAndDecorateStatFilters(root: ParentNode = document): void {
   for (const groupEl of groups) {
     const rows = getStatFilterRows(groupEl);
     for (const row of rows) {
+      if (row.getAttribute(DRAGGABLE_ATTR) !== "true") {
+        row.setAttribute(DRAGGABLE_ATTR, "true");
+      }
       row.classList.add(DRAGGABLE_CLASS);
       const hasHandle = Array.from(row.children).some((child) =>
         child.classList.contains(HANDLE_CLASS)
@@ -185,7 +191,10 @@ function createGhostElement(filterRow: HTMLElement, width: number): HTMLElement 
     }
   }
 
-  ghost.classList.remove(SOURCE_CLASS, DROP_TARGET_CLASS);
+  ghost.classList.remove(DRAGGABLE_CLASS, SOURCE_CLASS, DROP_TARGET_CLASS);
+  ghost.removeAttribute(DRAGGABLE_ATTR);
+  ghost.removeAttribute(SOURCE_ATTR);
+  ghost.removeAttribute(DROP_TARGET_ATTR);
   ghost.classList.add(GHOST_CLASS);
   ghost.setAttribute("aria-hidden", "true");
   ghost.style.position = "fixed";
@@ -302,9 +311,11 @@ export function installStatFilterDragDrop(options?: {
     const nextGroupEl = target?.groupEl ?? null;
     if (state.targetGroupEl && state.targetGroupEl !== nextGroupEl) {
       state.targetGroupEl.classList.remove(DROP_TARGET_CLASS);
+      state.targetGroupEl.removeAttribute(DROP_TARGET_ATTR);
     }
     if (nextGroupEl) {
       nextGroupEl.classList.add(DROP_TARGET_CLASS);
+      nextGroupEl.setAttribute(DROP_TARGET_ATTR, "true");
     }
     state.targetGroupEl = nextGroupEl;
 
@@ -373,8 +384,10 @@ export function installStatFilterDragDrop(options?: {
 
     if (state.targetGroupEl) {
       state.targetGroupEl.classList.remove(DROP_TARGET_CLASS);
+      state.targetGroupEl.removeAttribute(DROP_TARGET_ATTR);
     }
     state.filterRow.classList.remove(SOURCE_CLASS);
+    state.filterRow.removeAttribute(SOURCE_ATTR);
     document.documentElement.classList.remove(ACTIVE_CLASS);
     state.ghost?.remove();
     state.indicator?.remove();
@@ -417,6 +430,7 @@ export function installStatFilterDragDrop(options?: {
     state.active = true;
 
     state.filterRow.classList.add(SOURCE_CLASS);
+    state.filterRow.setAttribute(SOURCE_ATTR, "true");
     document.documentElement.classList.add(ACTIVE_CLASS);
     window.getSelection?.()?.removeAllRanges();
 

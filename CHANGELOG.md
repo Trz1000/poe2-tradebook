@@ -2,6 +2,12 @@
 
 All notable changes to **PoE2 TradeBook** are documented in this file.
 
+## [1.1.4] - 2026-12-25
+
+### Fixed
+- Kept stat filter row alignment and drag-handle gutter spacing intact when toggling individual stat filters on or off by styling rows via :has(> .el-stat-drag-handle) and data-el-stat-* attributes that Vue reactive :class updates cannot strip.
+- Preserved drag-source dimming and drop-target group outlines across Vue class patches while excluding floating drag ghosts from row padding overrides.
+
 ## [1.1.3] - 2026-12-25
 
 ### Fixed

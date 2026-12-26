@@ -1,5 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { parseHTML } from "linkedom";
 import {
   computeStatDropTarget,
@@ -225,6 +227,7 @@ describe("Stat Filter Drag and Drop", () => {
       scanAndDecorateStatFilters(document);
       const r0 = document.getElementById("g0-r0")!;
       assert.equal(r0.classList.contains("el-stat-draggable"), true);
+      assert.equal(r0.getAttribute("data-el-stat-draggable"), "true");
       assert.equal(r0.querySelectorAll(".el-stat-drag-handle").length, 1);
       assert.equal(r0.firstElementChild?.classList.contains("el-stat-drag-handle"), true);
       assert.ok(r0.querySelector(".el-stat-drag-handle svg"));
@@ -236,6 +239,62 @@ describe("Stat Filter Drag and Drop", () => {
       scanAndDecorateStatFilters(document);
       assert.equal(r0.querySelectorAll(".el-stat-drag-handle").length, 1);
     });
+  });
+
+  it("preserves stat filter alignment hooks when Vue overwrites row className on toggle", () => {
+    withDom(STAT_GROUPS_HTML, ({ document, window, EventCtor, flushRaf }) => {
+      setRect(document.getElementById("group-0")!, { left: 100, top: 100, width: 400, height: 140 });
+      setRect(document.getElementById("body-0")!, { left: 110, top: 130, width: 380, height: 100 });
+      setRect(document.getElementById("g0-r0")!, { left: 110, top: 130, width: 380, height: 30 });
+      setRect(document.getElementById("g0-r1")!, { left: 110, top: 162, width: 380, height: 30 });
+
+      const calls: MoveStatFilterParams[] = [];
+      const cleanup = installStatFilterDragDrop({
+        moveFilter: (params) => {
+          calls.push(params);
+          return { ok: true, moved: true };
+        }
+      });
+      flushRaf();
+
+      const r0 = document.getElementById("g0-r0")!;
+      assert.equal(r0.getAttribute("data-el-stat-draggable"), "true");
+
+      // Simulate Vue 2 reactive :class patch when toggling a stat filter disabled and back on
+      r0.className = "filter disabled";
+      assert.equal(r0.classList.contains("el-stat-draggable"), false);
+      assert.equal(r0.getAttribute("data-el-stat-draggable"), "true");
+      assert.equal(r0.firstElementChild?.classList.contains("el-stat-drag-handle"), true);
+
+      r0.className = "filter";
+      assert.equal(r0.getAttribute("data-el-stat-draggable"), "true");
+      assert.equal(r0.firstElementChild?.classList.contains("el-stat-drag-handle"), true);
+
+      // Dragging the toggled row still works cleanly even without el-stat-draggable on className
+      const handle = r0.querySelector(".el-stat-drag-handle")!;
+      handle.dispatchEvent(makePointerEvent(EventCtor, "pointerdown", handle, { clientX: 115, clientY: 145 }));
+      window.dispatchEvent(makePointerEvent(EventCtor, "pointermove", window, { clientX: 115, clientY: 190 }));
+      assert.equal(r0.getAttribute("data-el-stat-dragging"), "true");
+      window.dispatchEvent(makePointerEvent(EventCtor, "pointerup", window, { clientX: 115, clientY: 190 }));
+      assert.equal(r0.hasAttribute("data-el-stat-dragging"), false);
+      assert.deepEqual(calls, [{ fromGroup: 0, fromFilter: 0, toGroup: 0, toIndex: 2 }]);
+
+      cleanup();
+    });
+
+    const css = readFileSync(resolve(process.cwd(), "src/lib/styles/affix-controls.css"), "utf8");
+    assert.match(
+      css,
+      /\.filter:not\(\.el-stat-drag-ghost\):has\(>\s*\.el-stat-drag-handle\)/,
+      "CSS must match stat filter padding via :has(> .el-stat-drag-handle)"
+    );
+    assert.match(
+      css,
+      /\.filter:not\(\.el-stat-drag-ghost\)\[data-el-stat-draggable="true"\]/,
+      "CSS must match stat filter padding via data-el-stat-draggable attribute"
+    );
+    assert.match(css, /\.filter\[data-el-stat-dragging="true"\]/);
+    assert.match(css, /\.filter-group\[data-el-stat-drop-target="true"\]/);
   });
 
   it("computeStatDropTarget computes exact insertion slots for midpoints, empty groups, adjacent groups, and outside bounds", () => {
@@ -343,10 +402,14 @@ describe("Stat Filter Drag and Drop", () => {
       assert.ok(indicator, "Expected fixed drop indicator");
       assert.equal(ghost.getAttribute("aria-hidden"), "true");
       assert.equal(ghost.hasAttribute("id"), false, "Ghost must strip element id");
+      assert.equal(ghost.classList.contains("el-stat-draggable"), false, "Ghost must strip draggable class");
+      assert.equal(ghost.hasAttribute("data-el-stat-draggable"), false, "Ghost must strip draggable attr");
       assert.equal(ghost.querySelector("input")?.value, "50", "Ghost must copy input value");
       assert.equal(r0.classList.contains("el-stat-dragging-source"), true);
+      assert.equal(r0.getAttribute("data-el-stat-dragging"), "true");
       assert.equal(document.documentElement.classList.contains("el-stat-dragging-active"), true);
       assert.equal(document.getElementById("group-1")!.classList.contains("el-stat-drop-target"), true);
+      assert.equal(document.getElementById("group-1")!.getAttribute("data-el-stat-drop-target"), "true");
       assert.equal(indicator.style.display, "block");
       // Vue DOM safety: source row never leaves its original parent
       assert.strictEqual(r0.parentElement, g0Body);
@@ -356,8 +419,10 @@ describe("Stat Filter Drag and Drop", () => {
       assert.equal(document.querySelector(".el-stat-drag-ghost"), null);
       assert.equal(document.querySelector(".el-stat-drop-indicator"), null);
       assert.equal(r0.classList.contains("el-stat-dragging-source"), false);
+      assert.equal(r0.hasAttribute("data-el-stat-dragging"), false);
       assert.equal(document.documentElement.classList.contains("el-stat-dragging-active"), false);
       assert.equal(document.getElementById("group-1")!.classList.contains("el-stat-drop-target"), false);
+      assert.equal(document.getElementById("group-1")!.hasAttribute("data-el-stat-drop-target"), false);
       assert.deepEqual(calls, [{ fromGroup: 0, fromFilter: 0, toGroup: 1, toIndex: 1 }]);
 
       // 4) Escape cancels cleanly without calling moveFilter

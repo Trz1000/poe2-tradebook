@@ -5,9 +5,18 @@ export interface ReleaseNote {
   highlights: string[];
 }
 
-export const CURRENT_VERSION = "1.1.3";
+export const CURRENT_VERSION = "1.1.4";
 
 export const WHATS_NEW: ReleaseNote[] = [
+  {
+    version: "1.1.4",
+    date: "2026-12-25",
+    headline: "Keep Stat Filter Toggle Bullets Aligned",
+    highlights: [
+      "Kept stat filter row alignment and drag-handle gutter spacing intact when toggling individual stat filters on or off by styling rows via :has(> .el-stat-drag-handle) and data-el-stat-* attributes that Vue reactive :class updates cannot strip.",
+      "Preserved drag-source dimming and drop-target group outlines across Vue class patches while excluding floating drag ghosts from row padding overrides."
+    ]
+  },
   {
     version: "1.1.3",
     date: "2026-12-25",
