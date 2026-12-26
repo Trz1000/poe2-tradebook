@@ -7,7 +7,12 @@ import {
   readPendingDeletes
 } from "@/lib/services/pending-deletes";
 import { removePinnedItemFromStorage } from "@/lib/services/pinned-items";
-import { parseNinjaExchangeOverview } from "@/lib/services/poe-ninja";
+import {
+  buildNinjaLeagueCandidates,
+  isValidExchangeRates,
+  NINJA_CACHE_TTL_MS,
+  parseNinjaExchangeOverview
+} from "@/lib/services/poe-ninja";
 import { OPEN_ALL_STAGGER_MS, openUrlsStaggered } from "@/lib/services/trade-location";
 import type {
   AppSettings,
@@ -20,7 +25,6 @@ import type {
 const ALARM_SYNC_FLUSH = "ptb:alarm:sync-flush";
 const ALARM_PENDING_DELETES = "ptb:alarm:pending-deletes";
 const SYNC_QUIET_MS = 500;
-const NINJA_CACHE_TTL_MS = 15 * 60 * 1000;
 const MAX_OPEN_BATCH_DELAY_MS = 2000;
 
 const ALLOWED_EXTERNAL_HOSTS = new Set([
@@ -156,27 +160,39 @@ export default defineBackground(() => {
   const ninjaMemory = new Map<string, ExchangeRates>();
 
   const fetchNinjaRates = async (league: string): Promise<ExchangeRates | null> => {
-    const key = league.trim().toLowerCase();
+    const normalized = league.replace(/\+/g, " ").replace(/\s+/g, " ").trim();
+    if (!normalized) return null;
+    const key = normalized.toLowerCase();
     const mem = ninjaMemory.get(key);
     if (mem && Date.now() - mem.fetchedAt < NINJA_CACHE_TTL_MS) return mem;
 
     const storageKey = `${STORAGE_KEYS.ninjaRatesPrefix}${key}`;
     const stored = await local.get(storageKey);
-    const hit = stored[storageKey] as ExchangeRates | undefined;
-    if (hit && typeof hit.fetchedAt === "number" && Date.now() - hit.fetchedAt < NINJA_CACHE_TTL_MS) {
+    const hit = stored[storageKey];
+    if (isValidExchangeRates(hit) && Date.now() - hit.fetchedAt < NINJA_CACHE_TTL_MS) {
       ninjaMemory.set(key, hit);
       return hit;
     }
 
-    const url = `https://poe.ninja/poe2/api/economy/exchange/current/overview?league=${encodeURIComponent(league)}&type=Currency`;
-    const resp = await fetch(url, { headers: { Accept: "application/json" } });
-    if (!resp.ok) return null;
-    const json: unknown = await resp.json();
-    const parsed = parseNinjaExchangeOverview(league, json);
-    if (!parsed) return null;
-    ninjaMemory.set(key, parsed);
-    await local.set({ [storageKey]: parsed });
-    return parsed;
+    const candidates = buildNinjaLeagueCandidates(normalized);
+    for (const candidate of candidates) {
+      const url = `https://poe.ninja/poe2/api/economy/exchange/current/overview?league=${encodeURIComponent(candidate)}&type=Currency`;
+      const resp = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!resp.ok) continue;
+      let json: unknown;
+      try {
+        json = await resp.json();
+      } catch {
+        continue;
+      }
+      const parsed = parseNinjaExchangeOverview(normalized, json);
+      if (!parsed) continue;
+      ninjaMemory.set(key, parsed);
+      await local.set({ [storageKey]: parsed });
+      return parsed;
+    }
+
+    return null;
   };
 
   // Alarms listener

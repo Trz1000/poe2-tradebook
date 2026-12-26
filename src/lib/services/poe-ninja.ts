@@ -2,8 +2,69 @@ import type { ExchangeRates } from "./types";
 import { STORAGE_KEYS, getChromeStorage, hasChromeStorage, safeSendMessage } from "./storage-adapter";
 import { sanitizeIconUrl } from "./item-icon-matcher";
 
-const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+export const NINJA_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
 const memoryCache = new Map<string, ExchangeRates>();
+
+export function isValidExchangeRates(value: unknown): value is ExchangeRates {
+  if (!value || typeof value !== "object") return false;
+  const obj = value as Record<string, unknown>;
+  if (typeof obj.league !== "string") return false;
+  if (typeof obj.fetchedAt !== "number" || !Number.isFinite(obj.fetchedAt)) return false;
+  if (!obj.icons || typeof obj.icons !== "object") return false;
+  const hasDivToEx =
+    typeof obj.divineToExalted === "number" &&
+    Number.isFinite(obj.divineToExalted) &&
+    obj.divineToExalted > 0;
+  const hasDivToChaos =
+    typeof obj.divineToChaos === "number" &&
+    Number.isFinite(obj.divineToChaos) &&
+    obj.divineToChaos > 0;
+  return hasDivToEx || hasDivToChaos;
+}
+
+export function buildNinjaLeagueCandidates(league: string): string[] {
+  const normalized = league.replace(/\+/g, " ").replace(/\s+/g, " ").trim();
+  if (!normalized) return [];
+
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(trimmed);
+  };
+
+  add(normalized);
+
+  const hcSsfMatch =
+    normalized.match(/^Hardcore\s+SSF\s+(.+)$/i) ??
+    normalized.match(/^HC\s+SSF\s+(.+)$/i) ??
+    normalized.match(/^SSF\s+Hardcore\s+(.+)$/i) ??
+    normalized.match(/^SSF\s+HC\s+(.+)$/i);
+  if (hcSsfMatch?.[1]) {
+    const base = hcSsfMatch[1].trim();
+    add(`HC ${base}`);
+    add(base);
+    return out;
+  }
+
+  const hcMatch = normalized.match(/^Hardcore\s+(.+)$/i);
+  if (hcMatch?.[1]) {
+    add(`HC ${hcMatch[1].trim()}`);
+    return out;
+  }
+
+  const ssfMatch = normalized.match(/^SSF\s+(.+)$/i);
+  if (ssfMatch?.[1]) {
+    add(ssfMatch[1].trim());
+    return out;
+  }
+
+  return out;
+}
 
 function normalizeNinjaIconUrl(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
@@ -87,17 +148,18 @@ export function parseNinjaExchangeOverview(league: string, data: unknown, now = 
 }
 
 export async function fetchExchangeRatesForLeague(league: string): Promise<ExchangeRates | null> {
-  const key = league.trim().toLowerCase();
+  const key = league.replace(/\+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+  if (!key) return null;
   const cached = memoryCache.get(key);
-  if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
+  if (cached && Date.now() - cached.fetchedAt < NINJA_CACHE_TTL_MS) {
     return cached;
   }
 
   if (hasChromeStorage()) {
     const storeKey = `${STORAGE_KEYS.ninjaRatesPrefix}${key}`;
     const stored = await getChromeStorage("local").get(storeKey);
-    const hit = stored[storeKey] as ExchangeRates | undefined;
-    if (hit && typeof hit.fetchedAt === "number" && Date.now() - hit.fetchedAt < CACHE_TTL_MS) {
+    const hit = stored[storeKey];
+    if (isValidExchangeRates(hit) && Date.now() - hit.fetchedAt < NINJA_CACHE_TTL_MS) {
       memoryCache.set(key, hit);
       return hit;
     }
@@ -106,7 +168,7 @@ export async function fetchExchangeRatesForLeague(league: string): Promise<Excha
       type: "ninja:get-rates",
       league
     });
-    if (res?.ok && res.rates) {
+    if (res?.ok && isValidExchangeRates(res.rates)) {
       memoryCache.set(key, res.rates);
       return res.rates;
     }

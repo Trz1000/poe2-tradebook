@@ -1,5 +1,5 @@
 import { SELECTORS } from "./selectors";
-import { isLiveSearchUrl } from "../services/trade-location";
+import { decodeLeagueSegment, isLiveSearchUrl } from "../services/trade-location";
 
 export function getResultRows(root: ParentNode = document): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(SELECTORS.resultRow));
@@ -10,7 +10,7 @@ export function getItemPopup(row: HTMLElement): HTMLElement | null {
 }
 
 export function getRowPriceContainer(row: HTMLElement): HTMLElement | null {
-  return row.querySelector<HTMLElement>(".right .price, .price");
+  return row.querySelector<HTMLElement>(".right .price") ?? row.querySelector<HTMLElement>(".price");
 }
 
 export function extractPriceFromRow(row: HTMLElement): {
@@ -22,73 +22,106 @@ export function extractPriceFromRow(row: HTMLElement): {
   const priceEl = getRowPriceContainer(row);
   if (!priceEl) return { amount: null, currency: "", label: "", iconUrl: null };
 
-  // Strip our injected .el-equiv-price node so repeat parses never read our own badge
-  let rawText = "";
-  let img: HTMLImageElement | null = null;
-  if (priceEl.querySelector(".el-equiv-price")) {
+  // Prefer [data-field="price"] so sibling [data-field="fee"] is never mixed into price text/amount.
+  const priceField = priceEl.querySelector<HTMLElement>('[data-field="price"]');
+  let sourceEl: HTMLElement;
+  if (priceField) {
+    if (priceField.querySelector(".el-equiv-price")) {
+      const clone = priceField.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll(".el-equiv-price").forEach((n) => n.remove());
+      sourceEl = clone;
+    } else {
+      sourceEl = priceField;
+    }
+  } else if (priceEl.querySelector('.el-equiv-price, [data-field="fee"]')) {
+    // Strip our injected .el-equiv-price badge and any merchant fee node on repeat/fallback parses
     const clone = priceEl.cloneNode(true) as HTMLElement;
-    clone.querySelectorAll(".el-equiv-price").forEach((n) => n.remove());
-    rawText = (clone.textContent ?? "").replace(/\s+/g, " ").trim();
-    img = clone.querySelector<HTMLImageElement>("img");
+    clone.querySelectorAll('.el-equiv-price, [data-field="fee"]').forEach((n) => n.remove());
+    sourceEl = clone;
   } else {
-    rawText = (priceEl.textContent ?? "").replace(/\s+/g, " ").trim();
-    img = priceEl.querySelector<HTMLImageElement>("img");
+    sourceEl = priceEl;
   }
+
+  const rawText = (sourceEl.textContent ?? "").replace(/\s+/g, " ").trim();
+  const img = sourceEl.querySelector<HTMLImageElement>("img");
   const iconUrl = img?.getAttribute("src") || null;
 
-  const numMatch = rawText.match(/([0-9]+(?:[.,][0-9]+)?)/);
+  const numMatch = rawText.match(/([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)/);
   const amount = numMatch ? Number(numMatch[1].replace(/,/g, "")) : null;
 
-  const currencyHint = (
-    img?.getAttribute("alt") ||
-    img?.getAttribute("title") ||
-    rawText.replace(/[0-9.,~×x\s]+/g, " ")
-  )
-    .trim()
-    .toLowerCase();
+  // Preserve `x` inside currency names like "Exalted" / "ex" while stripping multiplier `x` / `×`
+  const candidates = [
+    img?.getAttribute("alt"),
+    img?.getAttribute("title"),
+    rawText.replace(/(?<=\d)\s*x\b|\bx\b|[0-9.,~×\s]+/gi, " ")
+  ]
+    .map((s) => (s ?? "").replace(/\s+/g, " ").trim().toLowerCase())
+    .filter(Boolean);
 
   // PoE 2 tiered currencies (Greater / Perfect / Lesser Orbs) are distinct from base orbs
-  const tierMatch = currencyHint.match(/\b(greater|perfect|lesser)\b/);
+  const tieredCandidate = candidates.find((c) => /\b(greater|perfect|lesser)\b/.test(c));
+  const tierMatch = tieredCandidate?.match(/\b(greater|perfect|lesser)\b/);
   const tierPrefix = tierMatch ? tierMatch[1] : "";
 
   let currency = "";
   let short = "";
-  if (tierPrefix) {
-    const baseName = currencyHint
-      .replace(/\b(greater|perfect|lesser|orb|of|asking|price)\b/g, " ")
-      .replace(/[^a-z\s-]/g, " ")
-      .replace(/\s+/g, " ")
-      .trim()
-      .split(/\s+/)[0] || "";
+  if (tierPrefix && tieredCandidate) {
+    const baseName =
+      tieredCandidate
+        .replace(/\b(greater|perfect|lesser|orb|of|asking|exact|negotiable|fixed|buyout|price)\b/g, " ")
+        .replace(/[^a-z\s-]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .split(/\s+/)[0] || "";
     currency = baseName ? `${tierPrefix}-${baseName}` : tierPrefix;
     short = baseName ? `${tierPrefix[0]}.${baseName.slice(0, 5)}` : tierPrefix.slice(0, 6);
-  } else if (currencyHint.includes("divine") || currencyHint === "div") {
-    currency = "divine";
-    short = "div";
-  } else if (currencyHint.includes("exalted") || currencyHint === "ex") {
-    currency = "exalted";
-    short = "ex";
-  } else if (currencyHint.includes("chaos") || currencyHint === "c") {
-    currency = "chaos";
-    short = "c";
-  } else if (currencyHint.includes("mirror")) {
-    currency = "mirror";
-    short = "mir";
-  } else if (currencyHint.includes("annul")) {
-    currency = "annul";
-    short = "annul";
-  } else if (currencyHint.includes("regal")) {
-    currency = "regal";
-    short = "regal";
-  } else if (currencyHint.includes("alch")) {
-    currency = "alch";
-    short = "alch";
-  } else if (currencyHint.includes("vaal")) {
-    currency = "vaal";
-    short = "vaal";
   } else {
-    currency = currencyHint.split(/\s+/)[0] || "";
-    short = currency.slice(0, 6);
+    for (const candidate of candidates) {
+      if (candidate.includes("divine") || candidate === "div") {
+        currency = "divine";
+        short = "div";
+        break;
+      }
+      if (candidate.includes("exalted") || candidate === "ex") {
+        currency = "exalted";
+        short = "ex";
+        break;
+      }
+      if (candidate.includes("chaos") || candidate === "c") {
+        currency = "chaos";
+        short = "c";
+        break;
+      }
+      if (candidate.includes("mirror")) {
+        currency = "mirror";
+        short = "mir";
+        break;
+      }
+      if (candidate.includes("annul")) {
+        currency = "annul";
+        short = "annul";
+        break;
+      }
+      if (candidate.includes("regal")) {
+        currency = "regal";
+        short = "regal";
+        break;
+      }
+      if (candidate.includes("alch")) {
+        currency = "alch";
+        short = "alch";
+        break;
+      }
+      if (candidate.includes("vaal")) {
+        currency = "vaal";
+        short = "vaal";
+        break;
+      }
+    }
+    if (!currency && candidates.length > 0) {
+      currency = candidates[0].split(/\s+/)[0] || "";
+      short = currency.slice(0, 6);
+    }
   }
 
   const label =
@@ -108,9 +141,9 @@ export function extractSellerFromRow(row: HTMLElement): string {
 
 export function extractLeagueFromDomOrUrl(): string {
   const m = window.location.pathname.match(/\/trade2\/(?:search|exchange)\/poe2\/([^/]+)/i);
-  if (m?.[1]) return decodeURIComponent(m[1]);
+  if (m?.[1]) return decodeLeagueSegment(m[1]) || "Standard";
   const m2 = window.location.pathname.match(/\/trade\/(?:search|exchange)\/([^/]+)/i);
-  if (m2?.[1]) return decodeURIComponent(m2[1]);
+  if (m2?.[1]) return decodeLeagueSegment(m2[1]) || "Standard";
   return "Standard";
 }
 

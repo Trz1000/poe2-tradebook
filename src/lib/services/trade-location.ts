@@ -64,6 +64,17 @@ function parseTradePath(rawUrl: string): ParsedTradePath | null {
   return null;
 }
 
+export function decodeLeagueSegment(raw: string): string {
+  const plusAsSpace = raw.replace(/\+/g, " ");
+  let decoded = plusAsSpace;
+  try {
+    decoded = decodeURIComponent(plusAsSpace);
+  } catch {
+    decoded = plusAsSpace;
+  }
+  return decoded.replace(/\s+/g, " ").trim();
+}
+
 export function parseTradeLocation(rawUrl: string): TradeLocation | null {
   const parsed = parseTradePath(rawUrl);
   if (!parsed) return null;
@@ -83,7 +94,7 @@ export function parseTradeLocation(rawUrl: string): TradeLocation | null {
   if (version === "poe2" && rest[idx]?.toLowerCase() === "poe2") {
     idx += 1;
   }
-  const league = rest[idx] ? decodeURIComponent(rest[idx]) : DEFAULT_POE2_LEAGUE;
+  const league = (rest[idx] ? decodeLeagueSegment(rest[idx]) : "") || DEFAULT_POE2_LEAGUE;
   const slug = rest[idx + 1] ? rest[idx + 1] : "";
 
   return {

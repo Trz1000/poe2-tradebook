@@ -2,6 +2,13 @@
 
 All notable changes to **PoE2 TradeBook** are documented in this file.
 
+## [1.1.2] - 2026-12-25
+
+### Fixed
+- Self-healed equivalent currency pricing badges when PoE 2 Trade rows hydrate late, Vue re-renders price blocks, or listings update in place.
+- Scoped price parsing to [data-field="price"] inside .right .price so Merchant/Instant Buyout gold Fee lines, comma-thousands/decimals, and generic image alt text never interfere with conversion.
+- Normalized +-encoded trade league URLs and mapped Hardcore/SSF league names to poe.ninja exchange endpoints with cache validation and 15-minute live-tab rate refresh.
+
 ## [1.1.1] - 2026-12-25
 
 ### Changed

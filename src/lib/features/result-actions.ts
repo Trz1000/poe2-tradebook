@@ -13,7 +13,7 @@ import {
   removePinnedByListingId,
   subscribePinnedItems
 } from "../services/pinned-items";
-import { fetchExchangeRatesForLeague } from "../services/poe-ninja";
+import { fetchExchangeRatesForLeague, NINJA_CACHE_TTL_MS } from "../services/poe-ninja";
 import { getActiveLeague } from "../services/trade-location";
 import { showHostToast } from "../services/flash";
 import { t } from "../i18n/en";
@@ -91,8 +91,15 @@ function isExtensionOrFormMutation(m: MutationRecord): boolean {
   );
 }
 
-function computeRowSig(settings: AppSettings, pinned: boolean, ratesLeague: string, hasRates: boolean): string {
+function computeRowSig(
+  listingId: string,
+  settings: AppSettings,
+  pinned: boolean,
+  ratesLeague: string,
+  hasRates: boolean
+): string {
   return [
+    listingId,
     pinned ? "1" : "0",
     settings.showPinnedItems ? "1" : "0",
     settings.showPoe2CopyButton ? "1" : "0",
@@ -369,7 +376,7 @@ export class ResultActionsCoordinator {
     } else {
       const leagueKey = getActiveLeague().trim().toLowerCase();
       this.ratesFailedAt.delete(leagueKey);
-      void this.ensureRatesForActiveLeague();
+      void this.ensureRatesForActiveLeague(settings);
     }
     if (!settings.showMagebloodLegacyDescriptions) {
       removeMagebloodLegacyHints();
@@ -377,12 +384,16 @@ export class ResultActionsCoordinator {
     this.scheduleDecorate();
   }
 
-  private async ensureRatesForActiveLeague(): Promise<void> {
-    const settings = getSettings();
+  private async ensureRatesForActiveLeague(settingsOverride?: AppSettings): Promise<void> {
+    const settings = settingsOverride ?? getSettings();
     if (!settings.showEquivalentPricing) return; // Strict idle gate!
     const league = getActiveLeague();
     const leagueKey = league.trim().toLowerCase();
-    if (this.rates && this.ratesLeague === league) return;
+    const isFresh =
+      this.rates &&
+      this.ratesLeague === league &&
+      Date.now() - this.rates.fetchedAt < NINJA_CACHE_TTL_MS;
+    if (isFresh) return;
     if (this.ratesInFlightLeague === league) return;
     const failedAt = this.ratesFailedAt.get(leagueKey);
     if (failedAt && Date.now() - failedAt < RATES_FAILURE_COOLDOWN_MS) return;
@@ -397,13 +408,17 @@ export class ResultActionsCoordinator {
         this.rates = fetched;
         this.ratesFailedAt.delete(leagueKey);
       } else {
-        this.rates = null;
+        if (this.rates?.league.trim().toLowerCase() !== leagueKey) {
+          this.rates = null;
+        }
         this.ratesFailedAt.set(leagueKey, Date.now());
       }
       this.scheduleDecorate();
     } catch {
       if (gen !== this.ratesGeneration) return;
-      this.rates = null;
+      if (this.rates?.league.trim().toLowerCase() !== leagueKey) {
+        this.rates = null;
+      }
       this.ratesFailedAt.set(leagueKey, Date.now());
     } finally {
       if (this.ratesInFlightLeague === league && gen === this.ratesGeneration) {
@@ -437,10 +452,40 @@ export class ResultActionsCoordinator {
     }
   }
 
+  private syncRowEquivalentPricing(row: HTMLElement, settings: AppSettings): void {
+    if (!settings.showEquivalentPricing) {
+      if (row.dataset.elHasEquiv === "1" || row.querySelector(".el-equiv-price")) {
+        removeEquivalentPriceBadges(row);
+        delete row.dataset.elHasEquiv;
+      }
+      return;
+    }
+    if (!this.rates) return;
+    const priceEl = getRowPriceContainer(row);
+    if (!priceEl) return;
+    const parsed = extractPriceFromRow(row);
+    if (parsed.amount !== null && parsed.currency) {
+      const parts = computeEquivalentPricing(parsed.amount, parsed.currency, this.rates);
+      renderEquivalentPriceBadge(priceEl, parts);
+      if (parts.length > 0) {
+        row.dataset.elHasEquiv = "1";
+      } else {
+        delete row.dataset.elHasEquiv;
+      }
+    } else {
+      priceEl.querySelector(".el-equiv-price")?.remove();
+      delete row.dataset.elHasEquiv;
+    }
+  }
+
   public decorateAll(): void {
     const settings = getSettings();
-    if (settings.showEquivalentPricing && (!this.rates || this.ratesLeague !== getActiveLeague())) {
-      void this.ensureRatesForActiveLeague();
+    const needsRates =
+      !this.rates ||
+      this.ratesLeague !== getActiveLeague() ||
+      Date.now() - this.rates.fetchedAt >= NINJA_CACHE_TTL_MS;
+    if (settings.showEquivalentPricing && needsRates) {
+      void this.ensureRatesForActiveLeague(settings);
     }
 
     for (const row of getResultRows()) {
@@ -454,8 +499,9 @@ export class ResultActionsCoordinator {
 
     const listingId = row.dataset.id ?? "";
     const pinned = listingId ? isListingPinned(listingId) : false;
-    const rowSig = computeRowSig(settings, pinned, this.ratesLeague, Boolean(this.rates));
+    const rowSig = computeRowSig(listingId, settings, pinned, this.ratesLeague, Boolean(this.rates));
     if (row.dataset.elRowSig === rowSig) {
+      this.syncRowEquivalentPricing(row, settings);
       return;
     }
     row.dataset.elRowSig = rowSig;
@@ -577,19 +623,6 @@ export class ResultActionsCoordinator {
     }
 
     // 5) Optional lazy Equivalent Pricing (OFF by default, self-healing cleanup when OFF)
-    if (!settings.showEquivalentPricing) {
-      removeEquivalentPriceBadges(row);
-    } else if (this.rates) {
-      const priceEl = getRowPriceContainer(row);
-      if (priceEl) {
-        const parsed = extractPriceFromRow(row);
-        if (parsed.amount !== null && parsed.currency) {
-          const parts = computeEquivalentPricing(parsed.amount, parsed.currency, this.rates);
-          renderEquivalentPriceBadge(priceEl, parts);
-        } else {
-          priceEl.querySelector(".el-equiv-price")?.remove();
-        }
-      }
-    }
+    this.syncRowEquivalentPricing(row, settings);
   }
 }

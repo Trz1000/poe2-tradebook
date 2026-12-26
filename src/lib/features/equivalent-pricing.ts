@@ -1,5 +1,6 @@
 import type { ExchangeRates } from "../services/types";
 import { resolveExtensionAssetUrl } from "../services/item-icon-matcher";
+import { hasChromeRuntime } from "../services/storage-adapter";
 
 const BUNDLED_CURRENCY_PATHS: Record<EquivalentPricePart["currency"], string> = {
   exalted: "icons/poe2/currencies/exalted-orb.webp",
@@ -8,8 +9,12 @@ const BUNDLED_CURRENCY_PATHS: Record<EquivalentPricePart["currency"], string> = 
 };
 
 function resolveCurrencyIconSrc(part: EquivalentPricePart): string | null {
-  if (typeof chrome !== "undefined" && typeof chrome.runtime?.getURL === "function") {
-    return resolveExtensionAssetUrl(BUNDLED_CURRENCY_PATHS[part.currency]);
+  if (hasChromeRuntime() && typeof chrome.runtime?.getURL === "function") {
+    try {
+      return resolveExtensionAssetUrl(BUNDLED_CURRENCY_PATHS[part.currency]);
+    } catch {
+      return part.iconUrl;
+    }
   }
   return part.iconUrl;
 }
@@ -58,20 +63,20 @@ export function computeEquivalentPricing(
     parts.push({
       currency: "exalted",
       formatted: formatEquivalentAmount(amountInDivines * rates.divineToExalted),
-      iconUrl: rates.icons.exalted
+      iconUrl: rates.icons?.exalted ?? null
     });
   }
   if (rates.divineToChaos && rates.divineToChaos > 0) {
     parts.push({
       currency: "chaos",
       formatted: formatEquivalentAmount(amountInDivines * rates.divineToChaos),
-      iconUrl: rates.icons.chaos
+      iconUrl: rates.icons?.chaos ?? null
     });
   }
   parts.push({
     currency: "divine",
     formatted: formatEquivalentAmount(amountInDivines),
-    iconUrl: rates.icons.divine
+    iconUrl: rates.icons?.divine ?? null
   });
   return parts;
 }

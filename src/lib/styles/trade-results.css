@@ -297,7 +297,8 @@ html body .results .row > .left > button.el-row-action.el-pinned {
   font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif !important;
   font-size: 11px !important;
   color: rgba(232, 224, 208, 0.72) !important;
-  display: inline-flex !important;
+  display: flex !important;
+  width: 100% !important;
   align-items: center !important;
   justify-content: center !important;
   flex-wrap: wrap !important;
