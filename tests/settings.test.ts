@@ -1,5 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { parseHTML } from "linkedom";
 import {
   loadSettings,
@@ -497,5 +499,29 @@ describe("Settings store, result actions & sync guards", () => {
     } finally {
       (globalThis as unknown as { chrome: unknown }).chrome = prevChrome;
     }
+  });
+
+  it("forces hidden attributes and the settings import file input to stay hidden against host page CSS", () => {
+    const tokensCss = readFileSync(resolve(process.cwd(), "src/lib/styles/tokens.css"), "utf8");
+    const settingsSvelte = readFileSync(
+      resolve(process.cwd(), "src/components/settings/SettingsPage.svelte"),
+      "utf8"
+    );
+
+    assert.match(
+      tokensCss,
+      /\.el-root\s+\[hidden\][\s\S]*?display:\s*none\s*!important;/,
+      "tokens.css must protect [hidden] inside .el-root from host stylesheets"
+    );
+    assert.match(
+      settingsSvelte,
+      /<input[\s\S]*?class="el-file-input"[\s\S]*?type="file"[\s\S]*?hidden[\s\S]*?tabindex="-1"[\s\S]*?aria-hidden="true"/,
+      "SettingsPage import file input must carry el-file-input, hidden, tabindex=-1, and aria-hidden=true"
+    );
+    assert.match(
+      settingsSvelte,
+      /\.el-backup-actions\s+\.el-file-input\s*\{\s*display:\s*none\s*!important;\s*\}/,
+      "SettingsPage must explicitly hide .el-file-input with display: none !important"
+    );
   });
 });

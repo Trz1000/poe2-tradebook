@@ -5,9 +5,18 @@ export interface ReleaseNote {
   highlights: string[];
 }
 
-export const CURRENT_VERSION = "1.1.2";
+export const CURRENT_VERSION = "1.1.3";
 
 export const WHATS_NEW: ReleaseNote[] = [
+  {
+    version: "1.1.3",
+    date: "2026-12-25",
+    headline: "Hide Native Import File Input & Sync Tooltips",
+    highlights: [
+      "Forced [hidden] elements inside the sidebar and the Settings backup file input to stay display: none !important so Path of Exile's host Bootstrap stylesheet no longer reveals a stray native Choose File control below the Import button.",
+      "Added hover tooltips to the Sync Now, Export, and Import buttons in Settings explaining Chrome Sync and JSON backup behavior."
+    ]
+  },
   {
     version: "1.1.2",
     date: "2026-12-25",

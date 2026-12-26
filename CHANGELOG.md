@@ -2,6 +2,12 @@
 
 All notable changes to **PoE2 TradeBook** are documented in this file.
 
+## [1.1.3] - 2026-12-25
+
+### Fixed
+- Forced [hidden] elements inside the sidebar and the Settings backup file input to stay display: none !important so Path of Exile's host Bootstrap stylesheet no longer reveals a stray native Choose File control below the Import button.
+- Added hover tooltips to the Sync Now, Export, and Import buttons in Settings explaining Chrome Sync and JSON backup behavior.
+
 ## [1.1.2] - 2026-12-25
 
 ### Fixed

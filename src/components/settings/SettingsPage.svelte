@@ -332,23 +332,37 @@
       </div>
 
       <div class="el-backup-actions">
-        <Button variant="gold" size="sm" disabled={syncing} onclick={() => void handleSyncNow()}>
+        <Button
+          variant="gold"
+          size="sm"
+          title={t("settings.syncNowDesc")}
+          disabled={syncing}
+          onclick={() => void handleSyncNow()}
+        >
           <SvgIcon name="refresh-cw" size={11} />
           {t("settings.syncNow")}
         </Button>
-        <Button variant="neutral" size="sm" onclick={onexport}>
+        <Button variant="neutral" size="sm" title={t("settings.exportDesc")} onclick={onexport}>
           <SvgIcon name="download" size={11} />
           {t("settings.exportButton")}
         </Button>
-        <Button variant="neutral" size="sm" onclick={() => fileInput?.click()}>
+        <Button
+          variant="neutral"
+          size="sm"
+          title={t("settings.importDesc")}
+          onclick={() => fileInput?.click()}
+        >
           <SvgIcon name="upload" size={11} />
           {t("settings.importButton")}
         </Button>
         <input
           bind:this={fileInput}
+          class="el-file-input"
           type="file"
           accept="application/json,.json"
           hidden
+          tabindex="-1"
+          aria-hidden="true"
           onchange={(e) => void handleFileChange(e)}
         />
       </div>
@@ -722,6 +736,9 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+  }
+  .el-backup-actions .el-file-input {
+    display: none !important;
   }
 
   .el-settings-footer {

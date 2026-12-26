@@ -101,6 +101,12 @@
   box-sizing: border-box;
 }
 
+.el-root [hidden],
+.el-portal-menu [hidden],
+.el-modal-backdrop [hidden] {
+  display: none !important;
+}
+
 .el-root {
   font-family: var(--el-font-body);
   font-size: calc(12px * var(--el-text-scale, 1));
