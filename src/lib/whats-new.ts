@@ -5,9 +5,18 @@ export interface ReleaseNote {
   highlights: string[];
 }
 
-export const CURRENT_VERSION = "1.2.2";
+export const CURRENT_VERSION = "1.2.3";
 
 export const WHATS_NEW: ReleaseNote[] = [
+  {
+    version: "1.2.3",
+    date: "2026-12-25",
+    headline: "Real PoE 2 Trade Store Screenshots & Marquee",
+    highlights: [
+      "Replaced synthetic Chrome Web Store preview graphics with authentic Path of Exile 2 Trade screenshots in docs/store-assets/ (four 1280×800 24-bit RGB screenshots and updated 1400×560 marquee banner), with all seller account handles redacted and no LOST badge shown.",
+      "Updated docs/chrome-web-store.md asset inventory to match the final Chrome Web Store submission set."
+    ]
+  },
   {
     version: "1.2.2",
     date: "2026-12-25",

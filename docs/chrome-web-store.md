@@ -61,11 +61,11 @@ Paste these directly into the Chrome Web Store Developer Dashboard under **Priva
 ## Required Store Assets Checklist
 
 - [x] **Store Icon (`128×128` PNG):** `public/icon-128.png` is ready.
-- [x] **Screenshots (4 images, `1280×800` 24-bit RGB PNG, no alpha channel):** Ready in `docs/store-assets/`:
-  - `docs/store-assets/screenshot-1-sidebar-live.png` — Companion sidebar, nested folders, cross-tab `LIVE` / `LOST` tracking, Pinned Items strip, unified `28×28` action bar, and equivalent currency pricing.
-  - `docs/store-assets/screenshot-2-affix-controls.png` — Right-click `+ Add` / `− Exclude` affix mini pill and drag-and-drop stat filter reordering across `AND` / `NOT` groups.
-  - `docs/store-assets/screenshot-3-icon-picker-undo.png` — Grouped PoE 2 folder icon picker, persistent undo delete bar, and inline Mageblood `Legacy of X` effect descriptions.
-  - `docs/store-assets/screenshot-4-settings-sync.png` — Settings, Chrome Sync & Backup controls, and unified PoB 2 / Craft of Exile copy feedback.
+- [x] **Screenshots (4 images, `1280×800` 24-bit RGB PNG, no alpha channel):** Ready in `docs/store-assets/` (captured from real Path of Exile 2 Trade sessions with seller handles redacted):
+  - `docs/store-assets/screenshot-1-sidebar-live.png` — Real PoE 2 Trade with right-docked sidebar, build folders, active `LIVE` search highlights, `28×28` action bar, and equivalent currency pricing.
+  - `docs/store-assets/screenshot-2-affix-controls.png` — Right-click `+ Add` / `− Exclude` affix mini pill on item mods alongside unified row tools, live highlights, and inline undo bar.
+  - `docs/store-assets/screenshot-3-stat-filter-dnd.png` — Drag-and-drop stat filter reordering within and across `Weighted Sum` and `AND` stat groups.
+  - `docs/store-assets/screenshot-4-folders-icons-undo.png` — Grouped PoE 2 folder icon picker (Currencies & Ascendancies), cross-tab `LIVE` highlights, and persistent 10-second folder undo delete queue.
 - [x] **Small Promo Tile (`440×280` 24-bit RGB PNG, no alpha channel):** `docs/store-assets/promo-small-440x280.png` is ready.
 - [x] **Marquee Promo Tile (`1400×560` 24-bit RGB PNG, no alpha channel):** `docs/store-assets/promo-marquee-1400x560.png` is ready.
 

@@ -2,6 +2,12 @@
 
 All notable changes to **PoE2 TradeBook** are documented in this file.
 
+## [1.2.3] - 2026-12-25
+
+### Changed
+- Replaced synthetic Chrome Web Store preview graphics with authentic Path of Exile 2 Trade screenshots in docs/store-assets/ (four 1280×800 24-bit RGB screenshots and updated 1400×560 marquee banner), with all seller account handles redacted and no LOST badge shown.
+- Updated docs/chrome-web-store.md asset inventory to match the final Chrome Web Store submission set.
+
 ## [1.2.2] - 2026-12-25
 
 ### Changed
