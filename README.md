@@ -71,4 +71,4 @@ See [PRIVACY.md](PRIVACY.md) for the full Privacy Policy and permissions breakdo
 PoE2 TradeBook's source code is licensed under the [MIT License](LICENSE).
 
 - **Grinding Gear Games:** Path of Exile and Path of Exile 2 game art, item icons (`public/icons/poe2/`), and trademarks remain the property of Grinding Gear Games. PoE2 TradeBook is a free, non-commercial community tool and is not affiliated with or endorsed by Grinding Gear Games.
-- **Lucide Icons:** UI icons from `lucide-static` are licensed under the ISC License (with portions derived from Feather under the MIT License). See [LICENSE](LICENSE) for full attributions.
+- **Lucide Icons:** UI icons from `lucide-static` are licensed under the ISC License (with portions derived from Feather under the MIT License). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full attributions.

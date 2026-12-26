@@ -2,6 +2,13 @@
 
 All notable changes to **PoE2 TradeBook** are documented in this file.
 
+## [1.1.1] - 2026-12-25
+
+### Changed
+- Separated third-party asset attributions into THIRD_PARTY_NOTICES.md so LICENSE contains standard MIT text for automatic GitHub license detection.
+- Updated scripts/package-release.cjs to load local-only staging exclusions dynamically from .git/info/exclude alongside built-in .env* protection.
+- Renamed internal build/bridge identifiers to consistent PoE2 TradeBook (PTB) naming and broadened SECURITY.md supported version coverage to 1.x.
+
 ## [1.1.0] - 2026-12-25
 
 ### Added

@@ -361,10 +361,89 @@ function extractChangelogSection(source, version) {
   return body.trim();
 }
 
-function findForbiddenStagedFiles(stagedPaths) {
+function parseLocalExcludePatterns(rawText) {
+  if (!rawText) return [];
+  return String(rawText)
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .map((line) => line.trim().replace(/\\/g, "/"))
+    .filter((line) => line && !line.startsWith("#") && !line.startsWith("!"));
+}
+
+function readLocalExcludePatterns() {
+  try {
+    const res = captureCommand("git", ["rev-parse", "--git-path", "info/exclude"]);
+    if (res.status !== 0 || !res.stdout.trim()) return [];
+    const excludePath = path.resolve(ROOT, res.stdout.trim());
+    if (!fs.existsSync(excludePath)) return [];
+    return parseLocalExcludePatterns(fs.readFileSync(excludePath, "utf8"));
+  } catch {
+    return [];
+  }
+}
+
+function globToRegExpSource(glob) {
+  let re = "";
+  for (let i = 0; i < glob.length; i += 1) {
+    const ch = glob[i];
+    if (ch === "*") {
+      if (glob[i + 1] === "*") {
+        if (glob[i + 2] === "/") {
+          re += "(?:.*/)?";
+          i += 2;
+        } else {
+          re += ".*";
+          i += 1;
+        }
+      } else {
+        re += "[^/]*";
+      }
+    } else if (ch === "?") {
+      re += "[^/]";
+    } else {
+      re += escapeRegExp(ch);
+    }
+  }
+  return re;
+}
+
+function compileLocalExcludeMatcher(rawPattern) {
+  const normalized = String(rawPattern ?? "").trim().replace(/\\/g, "/");
+  if (!normalized || normalized.startsWith("#") || normalized.startsWith("!")) {
+    return null;
+  }
+
+  const isDir = normalized.endsWith("/");
+  const hasLeadingSlash = normalized.startsWith("/");
+  const body = normalized.replace(/^\/+/, "").replace(/\/+$/, "");
+  if (!body) return null;
+
+  const matchPath = hasLeadingSlash || body.includes("/");
+  const bodyRe = globToRegExpSource(body);
+
+  if (isDir) {
+    const dirRe = new RegExp(matchPath ? `^${bodyRe}/` : `(?:^|/)${bodyRe}/`, "i");
+    return (normalizedPath) => dirRe.test(normalizedPath);
+  }
+
+  const fileRe = new RegExp(`^${bodyRe}$`, "i");
+  return (normalizedPath, baseName) =>
+    matchPath ? fileRe.test(normalizedPath) : fileRe.test(baseName);
+}
+
+function findForbiddenStagedFiles(stagedPaths, localExcludePatterns = []) {
+  const matchers = Array.isArray(localExcludePatterns)
+    ? localExcludePatterns.map(compileLocalExcludeMatcher).filter(Boolean)
+    : [];
+
   return stagedPaths.filter((entry) => {
-    const base = path.posix.basename(String(entry).replace(/\\/g, "/")).toLowerCase();
-    return base === "agents.md" || base === "gemini.md" || base === ".env" || base.startsWith(".env.");
+    const normalizedPath = String(entry).replace(/\\/g, "/").replace(/^\.\//, "").replace(/^\/+/, "");
+    const base = path.posix.basename(normalizedPath);
+    const baseLower = base.toLowerCase();
+    if (baseLower === ".env" || baseLower.startsWith(".env.")) {
+      return true;
+    }
+    return matchers.some((match) => match(normalizedPath, base));
   });
 }
 
@@ -432,8 +511,8 @@ function createChromeZip(sourceDir, zipOut) {
       "$ErrorActionPreference = 'Stop'",
       "Add-Type -AssemblyName System.IO.Compression",
       "Add-Type -AssemblyName System.IO.Compression.FileSystem",
-      "$src = [System.IO.Path]::GetFullPath($env:EL_ZIP_SRC)",
-      "$dest = [System.IO.Path]::GetFullPath($env:EL_ZIP_DEST)",
+      "$src = [System.IO.Path]::GetFullPath($env:PTB_ZIP_SRC)",
+      "$dest = [System.IO.Path]::GetFullPath($env:PTB_ZIP_DEST)",
       "if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Force }",
       "$zip = [System.IO.Compression.ZipFile]::Open($dest, [System.IO.Compression.ZipArchiveMode]::Create)",
       "try {",
@@ -454,8 +533,8 @@ function createChromeZip(sourceDir, zipOut) {
     runCommand("powershell", ["-NoProfile", "-Command", psScript], {
       env: {
         ...process.env,
-        EL_ZIP_SRC: sourceDir,
-        EL_ZIP_DEST: zipOut
+        PTB_ZIP_SRC: sourceDir,
+        PTB_ZIP_DEST: zipOut
       }
     });
   } else {
@@ -767,7 +846,7 @@ function main() {
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
-  const forbidden = findForbiddenStagedFiles(stagedPaths);
+  const forbidden = findForbiddenStagedFiles(stagedPaths, readLocalExcludePatterns());
   if (forbidden.length > 0) {
     captureCommand("git", ["reset", "HEAD"]);
     rollbackFiles(modifiedFiles);
@@ -815,6 +894,7 @@ module.exports = {
   updateWhatsNewSource,
   updateChangelogSource,
   extractChangelogSection,
+  parseLocalExcludePatterns,
   findForbiddenStagedFiles
 };
 

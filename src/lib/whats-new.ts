@@ -5,9 +5,19 @@ export interface ReleaseNote {
   highlights: string[];
 }
 
-export const CURRENT_VERSION = "1.1.0";
+export const CURRENT_VERSION = "1.1.1";
 
 export const WHATS_NEW: ReleaseNote[] = [
+  {
+    version: "1.1.1",
+    date: "2026-12-25",
+    headline: "Repository Hygiene & Release Guard Polish",
+    highlights: [
+      "Separated third-party asset attributions into THIRD_PARTY_NOTICES.md so LICENSE contains standard MIT text for automatic GitHub license detection.",
+      "Updated scripts/package-release.cjs to load local-only staging exclusions dynamically from .git/info/exclude alongside built-in .env* protection.",
+      "Renamed internal build/bridge identifiers to consistent PoE2 TradeBook (PTB) naming and broadened SECURITY.md supported version coverage to 1.x."
+    ]
+  },
   {
     version: "1.1.0",
     date: "2026-12-25",

@@ -18,10 +18,10 @@ export default defineContentScript({
   world: "MAIN",
   runAt: "document_idle",
   main() {
-    if ((window as unknown as { __elTradeBridgeLoaded?: boolean }).__elTradeBridgeLoaded) {
+    if ((window as unknown as { __ptbTradeBridgeLoaded?: boolean }).__ptbTradeBridgeLoaded) {
       return;
     }
-    (window as unknown as { __elTradeBridgeLoaded?: boolean }).__elTradeBridgeLoaded = true;
+    (window as unknown as { __ptbTradeBridgeLoaded?: boolean }).__ptbTradeBridgeLoaded = true;
 
     // 1) Patch history SPA navigation methods to emit ptb:location-change
     const emitNav = () => window.dispatchEvent(new CustomEvent("ptb:location-change"));

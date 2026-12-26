@@ -6,7 +6,7 @@ Only the latest release in the supported line receives security updates:
 
 | Version | Supported |
 | ------- | --------- |
-| `1.0.x` | Yes       |
+| `1.x`   | Yes       |
 
 ## Reporting a Vulnerability
 

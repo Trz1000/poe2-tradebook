@@ -40,7 +40,8 @@ interface PackageReleaseModule {
     opts: { version: string; date: string; section?: string; highlights?: string[] }
   ): string;
   extractChangelogSection(source: string, version: string): string;
-  findForbiddenStagedFiles(stagedPaths: string[]): string[];
+  parseLocalExcludePatterns(rawText: string): string[];
+  findForbiddenStagedFiles(stagedPaths: string[], localExcludePatterns?: string[]): string[];
 }
 
 const require = createRequire(import.meta.url);
@@ -52,6 +53,7 @@ const {
   updateWhatsNewSource,
   updateChangelogSource,
   extractChangelogSection,
+  parseLocalExcludePatterns,
   findForbiddenStagedFiles
 } = require(path.resolve(process.cwd(), "scripts/package-release.cjs")) as PackageReleaseModule;
 
@@ -242,24 +244,102 @@ describe("package-release helpers", () => {
     assert.equal(extractChangelogSection(changelog, "9.9.9"), "");
   });
 
-  it("findForbiddenStagedFiles detects local-only files case-insensitively and allows normal source files", () => {
+  it("parseLocalExcludePatterns skips blanks, comments, and negations and normalizes slashes", () => {
+    const raw = [
+      "\uFEFF# Local-only notes",
+      "",
+      "   ",
+      "PRIVATE.md",
+      "  !keep.md  ",
+      "config\\*.secret",
+      "scratch\\",
+      "  # inline header comment",
+      "docs/local-notes.md"
+    ].join("\r\n");
+
+    assert.deepEqual(parseLocalExcludePatterns(raw), [
+      "PRIVATE.md",
+      "config/*.secret",
+      "scratch/",
+      "docs/local-notes.md"
+    ]);
+    assert.deepEqual(parseLocalExcludePatterns(""), []);
+  });
+
+  it("findForbiddenStagedFiles always blocks .env files even with no extra patterns", () => {
     const matches = findForbiddenStagedFiles([
-      "AGENTS.md",
-      "docs/agents.md",
-      "GEMINI.md",
       ".env",
       "config/.env.local",
+      ".ENV.production",
+      "environment.ts",
       "src/lib/whats-new.ts",
       "CHANGELOG.md",
-      "scripts/package-release.cjs",
-      "environment.ts"
+      "scripts/package-release.cjs"
     ]);
+    assert.deepEqual(matches, [".env", "config/.env.local", ".ENV.production"]);
+  });
+
+  it("findForbiddenStagedFiles matches localExcludePatterns across basename, dir, path, glob, anchor, and case", () => {
+    const patterns = parseLocalExcludePatterns(
+      [
+        "PRIVATE.md",
+        "/local-notes.md",
+        "scratch/",
+        "/root-only/",
+        "tmp/nested/",
+        "config/*.secret",
+        "secrets/**/*.key",
+        "note?.txt"
+      ].join("\n")
+    );
+
+    const matches = findForbiddenStagedFiles(
+      [
+        "PRIVATE.md",
+        "docs/private.md",
+        "local-notes.md",
+        "docs/local-notes.md",
+        "scratch/temp.ts",
+        "packages/app/scratch/temp.ts",
+        "scratch",
+        "scratchpad/temp.ts",
+        "root-only/file.txt",
+        "sub/root-only/file.txt",
+        "tmp/nested/dump.json",
+        "other/tmp/nested/dump.json",
+        "config/api.secret",
+        "Config/DB.SECRET",
+        "config/deep/api.secret",
+        "other/config/api.secret",
+        "secrets/dev.key",
+        "secrets/a/b/prod.key",
+        "note1.txt",
+        "docs/noteA.txt",
+        "note12.txt",
+        ".env.local",
+        "environment.ts",
+        "src/lib/whats-new.ts",
+        "CHANGELOG.md",
+        "scripts/package-release.cjs"
+      ],
+      patterns
+    );
+
     assert.deepEqual(matches, [
-      "AGENTS.md",
-      "docs/agents.md",
-      "GEMINI.md",
-      ".env",
-      "config/.env.local"
+      "PRIVATE.md",
+      "docs/private.md",
+      "local-notes.md",
+      "scratch/temp.ts",
+      "packages/app/scratch/temp.ts",
+      "root-only/file.txt",
+      "tmp/nested/dump.json",
+      "config/api.secret",
+      "Config/DB.SECRET",
+      "secrets/dev.key",
+      "secrets/a/b/prod.key",
+      "note1.txt",
+      "docs/noteA.txt",
+      ".env.local"
     ]);
   });
 });
