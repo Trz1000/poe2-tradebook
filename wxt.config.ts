@@ -9,9 +9,9 @@ export default defineConfig({
   manifestVersion: 3,
   manifest: {
     name: "PoE2 TradeBook",
-    short_name: "PoE2 TradeBook",
+    short_name: "PoETradeBook",
     description:
-      "A refined dark-obsidian companion sidebar for Path of Exile 2 Trade: bookmarks, pinned items, PoB2 item copy, affix tools, and live search tracking.",
+      "Dark-obsidian companion sidebar for Path of Exile 2 Trade: bookmarks, pinned items, PoB2/CoE copy, affix & live-search tools.",
     version: pkg.version,
     icons: {
       16: "icon-16.png",

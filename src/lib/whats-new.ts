@@ -5,9 +5,18 @@ export interface ReleaseNote {
   highlights: string[];
 }
 
-export const CURRENT_VERSION = "1.2.1";
+export const CURRENT_VERSION = "1.2.2";
 
 export const WHATS_NEW: ReleaseNote[] = [
+  {
+    version: "1.2.2",
+    date: "2026-12-25",
+    headline: "Chrome Web Store Readiness & Store Visuals",
+    highlights: [
+      "Shortened manifest.description to 125 characters (within Chrome Web Store's 132-character hard limit) and set manifest.short_name to PoETradeBook (12 characters), with automated length guards added to verify:build.",
+      "Added Chrome Web Store submission visuals in docs/store-assets/ (440×280 small promo tile, 1400×560 marquee promo tile, and four 1280×800 24-bit RGB screenshots) and updated docs/chrome-web-store.md for v1.2.x."
+    ]
+  },
   {
     version: "1.2.1",
     date: "2026-12-25",

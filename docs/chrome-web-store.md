@@ -4,9 +4,9 @@ Ready-to-paste listing copy, permission justifications, privacy answers, and ass
 
 ## Store Listing Copy
 
-- **Extension Name:** `PoE2 TradeBook`
-- **Short Description** (123 / 132 chars):
-  > Dark-obsidian companion sidebar for Path of Exile 2 Trade: bookmarks, pinned items, PoB2/CoE item copy, and affix controls.
+- **Extension Name:** `PoE2 TradeBook` (`short_name`: `PoETradeBook`)
+- **Short Description** (125 / 132 chars):
+  > Dark-obsidian companion sidebar for Path of Exile 2 Trade: bookmarks, pinned items, PoB2/CoE copy, affix & live-search tools.
 - **Category:** `Tools` (under `Productivity`)
 - **Language:** English
 - **Homepage URL:** `https://github.com/Trz1000/poe2-tradebook`
@@ -28,7 +28,7 @@ Key Features
 • Unified 28×28 Result-Row Actions: Restyled native Copy and Filter-by-Stats alongside Pin and optional PoeDB lookup.
 • Unified PoE 2 Copy Item: Exports advanced item text compatible with both Path of Building 2 (Item.lua) and Craft of Exile (poe2Item).
 • Affix Controls & Drag-and-Drop: Right-click any mod for a floating + Add / − Exclude mini pill (or use Alt+Click / Alt+Shift+Click) to add filters to AND or exclude via NOT stat groups without overlapping item text, and drag to reorder stat filters within and between groups.
-• Quality of Life: Inline Mageblood Legacy of X effect descriptions with duplicate-stack scaling, auto-fuzzy (~) multiselect prefixing, optional poe.ninja equivalent currency pricing, and live-search tab title badges.
+• Quality of Life: Inline Mageblood Legacy of X effect descriptions with duplicate-stack scaling, auto-fuzzy (~) multiselect prefixing, optional poe.ninja equivalent currency pricing, and cross-tab live-search tracking (highlighted sidebar rows, collapsed folder live counts, click-to-switch tabs, and live tab favicon badges).
 • Chrome Sync & Backups: CRDT oplog Chrome Sync with durable local journaling, JSON backup (schema: 1) export/import, and portable single-folder share codes.
 
 Privacy First
@@ -61,17 +61,21 @@ Paste these directly into the Chrome Web Store Developer Dashboard under **Priva
 ## Required Store Assets Checklist
 
 - [x] **Store Icon (`128×128` PNG):** `public/icon-128.png` is ready.
-- [ ] **Screenshots (1–5 images, `1280×800` PNG or 24-bit JPEG, no alpha channel):** Capture dark-obsidian sidebar docked on PoE 2 Trade, nested folders + icon picker, Pinned Items strip + result-row action bar, right-click affix mini pill, and Settings/Sync panel.
-- [ ] **Small Promo Tile (`440×280` PNG or 24-bit JPEG, no alpha channel):** Required for store listing placement.
-- [ ] **Marquee Promo Tile (`1400×560` PNG or 24-bit JPEG, no alpha channel):** Optional; recommended for featured placement.
+- [x] **Screenshots (4 images, `1280×800` 24-bit RGB PNG, no alpha channel):** Ready in `docs/store-assets/`:
+  - `docs/store-assets/screenshot-1-sidebar-live.png` — Companion sidebar, nested folders, cross-tab `LIVE` / `LOST` tracking, Pinned Items strip, unified `28×28` action bar, and equivalent currency pricing.
+  - `docs/store-assets/screenshot-2-affix-controls.png` — Right-click `+ Add` / `− Exclude` affix mini pill and drag-and-drop stat filter reordering across `AND` / `NOT` groups.
+  - `docs/store-assets/screenshot-3-icon-picker-undo.png` — Grouped PoE 2 folder icon picker, persistent undo delete bar, and inline Mageblood `Legacy of X` effect descriptions.
+  - `docs/store-assets/screenshot-4-settings-sync.png` — Settings, Chrome Sync & Backup controls, and unified PoB 2 / Craft of Exile copy feedback.
+- [x] **Small Promo Tile (`440×280` 24-bit RGB PNG, no alpha channel):** `docs/store-assets/promo-small-440x280.png` is ready.
+- [x] **Marquee Promo Tile (`1400×560` 24-bit RGB PNG, no alpha channel):** `docs/store-assets/promo-marquee-1400x560.png` is ready.
 
 ## Developer Registration & First Release
 
 1. Register at the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole) (one-time $5 developer registration fee).
-2. Enable 2-Step Verification on the publishing Google account and verify your contact email.
-3. Run `corepack pnpm run typecheck`, `corepack pnpm test`, `corepack pnpm run build:chrome`, and `corepack pnpm run verify:build` (or tag a `v1.0.0` release to build `poe2-tradebook-v1.0.0-chrome.zip` via `.github/workflows/release.yml`).
+2. Enable 2-Step Verification on the publishing Google account, verify your contact email, and set your EU Digital Services Act declaration to **Non-trader** (free, non-commercial open-source tool).
+3. Use the latest packaged archive at `releases/poe2-tradebook-v<version>-chrome.zip` (built and verified via `corepack pnpm run ship -- patch` or downloaded from [GitHub Releases](https://github.com/Trz1000/poe2-tradebook/releases)).
 4. Upload the zip manually for the initial review to obtain the permanent **Extension ID**.
-5. Fill out the Store Listing, Privacy Practices, and Distribution tabs using the copy above, then click **Submit for Review**.
+5. Fill out the Store Listing, Privacy Practices, and Distribution tabs using the copy and assets above, then click **Submit for Review**.
 
 ## Post-Approval CI Automation Note
 

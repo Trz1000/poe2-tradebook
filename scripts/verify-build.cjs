@@ -39,6 +39,31 @@ if (manifest.manifest_version !== 3) {
   process.exit(1);
 }
 
+// Chrome Web Store manifest field length limits
+const CWS_LIMITS = {
+  name: 75,
+  short_name: 12,
+  description: 132
+};
+if (typeof manifest.name !== "string" || manifest.name.length === 0 || manifest.name.length > CWS_LIMITS.name) {
+  console.error(
+    `Invalid manifest.name length (${manifest.name?.length ?? 0}): Chrome Web Store requires 1-${CWS_LIMITS.name} chars.`
+  );
+  process.exit(1);
+}
+if (manifest.short_name !== undefined && (typeof manifest.short_name !== "string" || manifest.short_name.length > CWS_LIMITS.short_name)) {
+  console.error(
+    `Invalid manifest.short_name length (${manifest.short_name?.length ?? 0}): Chrome recommends <= ${CWS_LIMITS.short_name} chars.`
+  );
+  process.exit(1);
+}
+if (typeof manifest.description !== "string" || manifest.description.length === 0 || manifest.description.length > CWS_LIMITS.description) {
+  console.error(
+    `Invalid manifest.description length (${manifest.description?.length ?? 0}): Chrome Web Store requires 1-${CWS_LIMITS.description} chars.`
+  );
+  process.exit(1);
+}
+
 // Chrome MV3 requires web_accessible_resources[].matches to be origin-only ("/*" path or "<all_urls>")
 for (const [idx, entry] of (manifest.web_accessible_resources || []).entries()) {
   for (const pattern of entry.matches || []) {
