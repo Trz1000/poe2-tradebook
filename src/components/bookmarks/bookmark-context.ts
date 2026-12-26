@@ -1,7 +1,9 @@
 import type {
   AppSettings,
   BookmarkFolder,
+  BookmarkLiveInfo,
   BookmarkTrade,
+  FolderLiveCounts,
   PendingDeleteEntry,
   TradeLocation
 } from "@/lib/services/types";
@@ -25,6 +27,8 @@ export interface BookmarksContext {
   isFilterActive: () => boolean;
   isShowArchived: () => boolean;
   getActiveLocation: () => TradeLocation | null;
+  getLiveByKey: () => Map<string, BookmarkLiveInfo>;
+  getFolderLiveCounts: () => Map<string, FolderLiveCounts>;
   getPendingDeletes: () => PendingDeleteEntry[];
   getNowMs: () => number;
   getUniquesMap: () => Map<string, string> | null;

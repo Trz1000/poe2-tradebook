@@ -4,10 +4,17 @@
     AppSettings,
     BookmarkFolder as FolderModel,
     BookmarkTrade,
+    LiveSearchTabMap,
     PendingDeleteEntry,
     PinnedItem,
     TradeLocation
   } from "@/lib/services/types";
+  import {
+    computeFolderLiveCounts,
+    focusLiveSearchTab,
+    indexLiveSearchTabsByKey,
+    makeLiveSearchKey
+  } from "@/lib/services/live-search";
   import { BOOKMARKS_CTX_KEY, type BookmarksContext, type DragPayload } from "./bookmark-context";
   import { filterBookmarks } from "@/lib/services/bookmark-filter";
   import { getSortedChildren } from "@/lib/services/bookmark-folder-tree";
@@ -49,6 +56,8 @@
     pins: PinnedItem[];
     pendingDeletes: PendingDeleteEntry[];
     activeLocation: TradeLocation | null;
+    liveSearchTabs: LiveSearchTabMap;
+    currentTabId: number | null;
     suggestTradeTitle: () => Promise<string>;
   }
 
@@ -59,6 +68,8 @@
     pins,
     pendingDeletes,
     activeLocation,
+    liveSearchTabs,
+    currentTabId,
     suggestTradeTitle
   }: Props = $props();
 
@@ -109,6 +120,10 @@
   const filterResult = $derived(
     filterBookmarks(folders, trades, pins, filterOpen ? filterQuery : "", showArchived)
   );
+  const liveByKey = $derived(indexLiveSearchTabsByKey(liveSearchTabs, currentTabId));
+  const folderLiveCounts = $derived(
+    computeFolderLiveCounts(folders, trades, liveByKey, showArchived)
+  );
 
   $effect(() => {
     if (editingTradeId && !filterResult.visibleTradeIds.has(editingTradeId)) {
@@ -143,9 +158,18 @@
     const url = buildTradeUrl(trade.location, getActiveLeague() || trade.location.league);
     if (newTab) {
       void safeSendMessage({ type: "tab:open", url, active: false });
-    } else {
-      void safeSendMessage({ type: "tab:navigate", url });
+      return;
     }
+    const key = makeLiveSearchKey(trade.location);
+    if (key && liveByKey.has(key) && hasChromeRuntime()) {
+      void focusLiveSearchTab(key).then((res) => {
+        if (!res?.ok) {
+          void safeSendMessage({ type: "tab:navigate", url });
+        }
+      });
+      return;
+    }
+    void safeSendMessage({ type: "tab:navigate", url });
   }
 
   function launchTradeUrls(folderTrades: BookmarkTrade[]) {
@@ -232,6 +256,8 @@
     isFilterActive: () => filterResult.active,
     isShowArchived: () => showArchived,
     getActiveLocation: () => activeLocation,
+    getLiveByKey: () => liveByKey,
+    getFolderLiveCounts: () => folderLiveCounts,
     getPendingDeletes: () => pendingDeletes,
     getNowMs: () => nowMs,
     getUniquesMap: () => uniquesMap,

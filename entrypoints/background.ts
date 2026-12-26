@@ -13,6 +13,11 @@ import {
   NINJA_CACHE_TTL_MS,
   parseNinjaExchangeOverview
 } from "@/lib/services/poe-ninja";
+import {
+  LiveSearchRegistry,
+  isValidLiveSearchState,
+  sanitizeTradeLocation
+} from "@/lib/services/live-search";
 import { OPEN_ALL_STAGGER_MS, openUrlsStaggered } from "@/lib/services/trade-location";
 import type {
   AppSettings,
@@ -159,6 +164,52 @@ export default defineBackground(() => {
   // In-memory exchange rate cache
   const ninjaMemory = new Map<string, ExchangeRates>();
 
+  // Cross-tab live search registry (no "tabs" permission required)
+  const liveSearchRegistry = new LiveSearchRegistry({ store: local });
+  const recentlyClearedOnLoad = new Set<number>();
+
+  const verifyTrackedTab = async (tabId: number): Promise<void> => {
+    let tab: chrome.tabs.Tab;
+    try {
+      tab = await chrome.tabs.get(tabId);
+    } catch {
+      await liveSearchRegistry.removeTab(tabId);
+      return;
+    }
+    if (!tab || tab.discarded) {
+      await liveSearchRegistry.removeTab(tabId);
+      return;
+    }
+    if (tab.status === "loading") {
+      return;
+    }
+    try {
+      const resp = (await chrome.tabs.sendMessage(tabId, {
+        type: "livesearch:ping"
+      })) as { ok?: unknown; status?: unknown; location?: unknown } | undefined;
+      if (!resp || resp.ok !== true) {
+        await liveSearchRegistry.removeTab(tabId);
+        return;
+      }
+      const status = isValidLiveSearchState(resp.status) ? resp.status : "none";
+      const location = sanitizeTradeLocation(resp.location);
+      const windowId =
+        typeof tab.windowId === "number" && Number.isInteger(tab.windowId)
+          ? tab.windowId
+          : null;
+      await liveSearchRegistry.reportTab({ tabId, windowId, status, location });
+    } catch {
+      await liveSearchRegistry.removeTab(tabId);
+    }
+  };
+
+  const pruneStaleLiveSearchTabs = async (): Promise<void> => {
+    const snap = await liveSearchRegistry.getSnapshot();
+    const entries = Object.values(snap);
+    if (entries.length === 0) return;
+    await Promise.allSettled(entries.map((entry) => verifyTrackedTab(entry.tabId)));
+  };
+
   const fetchNinjaRates = async (league: string): Promise<ExchangeRates | null> => {
     const normalized = league.replace(/\+/g, " ").replace(/\s+/g, " ").trim();
     if (!normalized) return null;
@@ -204,16 +255,54 @@ export default defineBackground(() => {
     }
   });
 
-  // Clean up per-tab scroll state when tabs close
+  // Clean up per-tab scroll state and live search tracking when tabs close or reload
   chrome.tabs.onRemoved.addListener((tabId) => {
+    recentlyClearedOnLoad.delete(tabId);
     void local.remove(`${STORAGE_KEYS.tabScrollPrefix}${tabId}`);
+    void liveSearchRegistry.removeTab(tabId);
   });
 
-  // Wake any pending deletes on service worker startup (local storage only — no eager sync.get)
+  chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+    if (
+      liveSearchRegistry.isHydrated() &&
+      !liveSearchRegistry.hasTabSync(tabId) &&
+      !recentlyClearedOnLoad.has(tabId)
+    ) {
+      return;
+    }
+    if (changeInfo.discarded === true) {
+      recentlyClearedOnLoad.delete(tabId);
+      void liveSearchRegistry.removeTab(tabId);
+      return;
+    }
+    if (changeInfo.status === "loading") {
+      void liveSearchRegistry.removeTab(tabId).then((removed) => {
+        if (removed) {
+          recentlyClearedOnLoad.add(tabId);
+        }
+      });
+      return;
+    }
+    if (changeInfo.status === "complete") {
+      const wasClearedOnLoad = recentlyClearedOnLoad.delete(tabId);
+      void (async () => {
+        if (!liveSearchRegistry.isHydrated()) {
+          await liveSearchRegistry.getSnapshot();
+        }
+        if (wasClearedOnLoad || liveSearchRegistry.hasTabSync(tabId)) {
+          await verifyTrackedTab(tabId);
+        }
+      })();
+    }
+  });
+
+  // Wake any pending deletes and prune stale live search tabs on service worker startup
   chrome.runtime.onStartup?.addListener(() => {
     void deleteQueue.sweepDue().then(() => syncPendingDeleteAlarm());
+    void pruneStaleLiveSearchTabs();
   });
   void deleteQueue.sweepDue().then(() => syncPendingDeleteAlarm());
+  void pruneStaleLiveSearchTabs();
 
   // Unified message router
   chrome.runtime.onMessage.addListener((message: Record<string, unknown>, sender, sendResponse) => {
@@ -444,6 +533,85 @@ export default defineBackground(() => {
       }
       sendResponse({ ok: true });
       return false;
+    }
+
+    if (type === "livesearch:report") {
+      const tabId = sender.tab?.id;
+      if (typeof tabId !== "number" || !Number.isInteger(tabId) || tabId < 0) {
+        sendResponse({ ok: false });
+        return false;
+      }
+      if (!isValidLiveSearchState(message.status)) {
+        sendResponse({ ok: false });
+        return false;
+      }
+      const status = message.status;
+      const location = sanitizeTradeLocation(message.location);
+      const windowId =
+        typeof sender.tab?.windowId === "number" && Number.isInteger(sender.tab.windowId)
+          ? sender.tab.windowId
+          : null;
+      void liveSearchRegistry
+        .reportTab({ tabId, windowId, status, location })
+        .then((tabs) => sendResponse({ ok: true, currentTabId: tabId, tabs }))
+        .catch(() => sendResponse({ ok: false }));
+      return true;
+    }
+
+    if (type === "livesearch:get-state") {
+      const currentTabId =
+        typeof sender.tab?.id === "number" && Number.isInteger(sender.tab.id)
+          ? sender.tab.id
+          : null;
+      void liveSearchRegistry
+        .getSnapshot()
+        .then((tabs) => sendResponse({ ok: true, currentTabId, tabs }))
+        .catch(() => sendResponse({ ok: false, currentTabId, tabs: {} }));
+      return true;
+    }
+
+    if (type === "tab:focus-live") {
+      const key = typeof message.key === "string" ? message.key : "";
+      if (!key) {
+        sendResponse({ ok: false, fallback: true });
+        return false;
+      }
+      const currentTabId =
+        typeof sender.tab?.id === "number" && Number.isInteger(sender.tab.id)
+          ? sender.tab.id
+          : null;
+      void (async () => {
+        const candidates = await liveSearchRegistry.getCandidateTabsForKey(key, currentTabId);
+        for (const candidate of candidates) {
+          let tab: chrome.tabs.Tab;
+          try {
+            tab = await chrome.tabs.get(candidate.tabId);
+          } catch {
+            await liveSearchRegistry.removeTab(candidate.tabId);
+            continue;
+          }
+          if (!tab || tab.discarded) {
+            await liveSearchRegistry.removeTab(candidate.tabId);
+            continue;
+          }
+          if (currentTabId !== null && candidate.tabId === currentTabId) {
+            sendResponse({ ok: true, alreadyFocused: true, focusedTabId: candidate.tabId });
+            return;
+          }
+          try {
+            await chrome.tabs.update(candidate.tabId, { active: true });
+            if (typeof tab.windowId === "number") {
+              await chrome.windows.update(tab.windowId, { focused: true }).catch(() => undefined);
+            }
+            sendResponse({ ok: true, focusedTabId: candidate.tabId });
+            return;
+          } catch {
+            await liveSearchRegistry.removeTab(candidate.tabId);
+          }
+        }
+        sendResponse({ ok: false, fallback: true });
+      })().catch(() => sendResponse({ ok: false, fallback: true }));
+      return true;
     }
 
     return false;

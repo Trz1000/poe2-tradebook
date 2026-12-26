@@ -39,6 +39,7 @@
     SlidersHorizontal,
     Sparkles,
     Trash2,
+    TriangleAlert,
     Undo2,
     Upload,
     X
@@ -84,6 +85,7 @@
     "sliders-horizontal": SlidersHorizontal,
     sparkles: Sparkles,
     "trash-2": Trash2,
+    "triangle-alert": TriangleAlert,
     "undo-2": Undo2,
     upload: Upload,
     x: X

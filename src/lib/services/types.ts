@@ -148,3 +148,35 @@ export interface ExchangeRates {
     divine: string | null;
   };
 }
+
+export type LiveSearchState = "connected" | "disconnected" | "none";
+export type ActiveLiveSearchStatus = "connected" | "disconnected";
+
+export interface LiveSearchTabEntry {
+  tabId: number;
+  windowId: number | null;
+  key: string; // `${version}:${type}:${slug}`
+  version: GameVersion;
+  type: "search" | "exchange";
+  slug: string;
+  league: string;
+  status: ActiveLiveSearchStatus;
+  updatedAt: number;
+}
+
+export type LiveSearchTabMap = Record<string, LiveSearchTabEntry>;
+
+export interface BookmarkLiveInfo {
+  status: ActiveLiveSearchStatus;
+  tabCount: number;
+  connectedCount: number;
+  disconnectedCount: number;
+  inCurrentTab: boolean;
+  otherTabIds: number[];
+  tabs: LiveSearchTabEntry[];
+}
+
+export interface FolderLiveCounts {
+  connected: number;
+  disconnected: number;
+}

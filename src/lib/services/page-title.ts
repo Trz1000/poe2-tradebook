@@ -1,10 +1,11 @@
-import type { BookmarkTrade, TradeLocation } from "./types";
+import type { BookmarkTrade, LiveSearchState, TradeLocation } from "./types";
 import { detectLiveSearchStatus } from "../trade/dom";
 import { SELECTORS } from "../trade/selectors";
+import { makeLiveSearchKey } from "./live-search";
 import { isSameTradeSlug } from "./trade-location";
 import { inferSmartSearchTitle } from "./search-title";
 
-export type LiveSearchState = "connected" | "disconnected" | "none";
+export type { LiveSearchState } from "./types";
 
 const DEFAULT_SITE_TITLE = "Path of Exile 2 Trade";
 const STATUS_DEBOUNCE_MS = 250;
@@ -104,6 +105,19 @@ export class PageTitleSync {
   private activeLocation: TradeLocation | null = null;
   private activeUrl = "";
   private trades: BookmarkTrade[] = [];
+  private readonly onStatusChange?: (status: LiveSearchState, location: TradeLocation | null) => void;
+  private lastReportedSig = "";
+  private lastLiveStatus: LiveSearchState = "none";
+
+  constructor(options?: {
+    onStatusChange?: (status: LiveSearchState, location: TradeLocation | null) => void;
+  }) {
+    this.onStatusChange = options?.onStatusChange;
+  }
+
+  getCurrentLiveStatus(): { status: LiveSearchState; location: TradeLocation | null } {
+    return { status: this.lastLiveStatus, location: this.activeLocation };
+  }
 
   private readonly onBridgeReady = () => {
     if (!this.running) return;
@@ -134,6 +148,8 @@ export class PageTitleSync {
     this.hydrationRetryIndex = 0;
     this.lastTitleEnforceAt = 0;
     this.pendingTitleReapply = false;
+    this.lastReportedSig = "";
+    this.lastLiveStatus = "none";
     this.defaultSiteTitle = sanitizeDefaultSiteTitle(document.title);
     this.woopCount = parseWoopCount(document.title);
 
@@ -258,8 +274,10 @@ export class PageTitleSync {
     const targets: Element[] = [];
     const btn = document.querySelector(SELECTORS.liveSearchStatusBtn);
     if (btn) targets.push(btn);
-    const statusEl = document.querySelector(".livesearch-status");
-    if (statusEl && statusEl !== btn) targets.push(statusEl);
+    const extraEls = document.querySelectorAll(".livesearch-status, .results .status, .resultset .status");
+    for (const el of extraEls) {
+      if (!targets.includes(el)) targets.push(el);
+    }
 
     const sameTargets =
       targets.length === this.observedLiveEls.length &&
@@ -389,6 +407,7 @@ export class PageTitleSync {
   private applyStatusOnly(): void {
     const currentUrl = getCurrentWindowUrl() || this.activeUrl;
     const status = detectLiveSearchStatus(document, currentUrl);
+    this.lastLiveStatus = status;
     if (status === "none") {
       this.woopCount = null;
     }
@@ -400,6 +419,13 @@ export class PageTitleSync {
     this.lastAppliedTitle = next;
     if (document.title !== next) {
       document.title = next;
+    }
+    if (this.running) {
+      const sig = `${status}|${makeLiveSearchKey(this.activeLocation)}|${this.activeLocation?.league ?? ""}`;
+      if (sig !== this.lastReportedSig) {
+        this.lastReportedSig = sig;
+        this.onStatusChange?.(status, this.activeLocation);
+      }
     }
     if (this.running && !this.observedTitleEl) {
       this.attachTitleObserver();
@@ -432,6 +458,8 @@ export class PageTitleSync {
     this.observedLiveEls = [];
     this.customTitleSlug = null;
     this.lastAppliedTitle = "";
+    this.lastReportedSig = "";
+    this.lastLiveStatus = "none";
     this.detachListeners();
   }
 }

@@ -95,6 +95,9 @@
   );
   const totalCount = $derived(folderTrades.length);
   const canAddSub = $derived(canCreateSubfolder(allFolders, folder.id));
+  const liveCounts = $derived(ctx.getFolderLiveCounts().get(folder.id) ?? null);
+  const hasLiveConnected = $derived((liveCounts?.connected ?? 0) > 0);
+  const hasLiveDisconnected = $derived((liveCounts?.disconnected ?? 0) > 0);
 
   function commitRename() {
     if (!isEditing) return;
@@ -301,7 +304,9 @@
     ></div>
   </article>
 {:else}
-<article class="el-folder {isRoot ? 'is-root' : 'is-sub'} {isExpanded ? 'is-open' : ''}">
+<article
+  class="el-folder {isRoot ? 'is-root' : 'is-sub'} {isExpanded ? 'is-open' : ''} {!isExpanded && hasLiveConnected ? 'has-live' : ''} {!isExpanded && hasLiveDisconnected ? 'has-live-disconnected' : ''}"
+>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="el-folder-head {dragOverHeader ? 'is-drag-over' : ''}"
@@ -371,6 +376,26 @@
           {/if}
         </span>
         <span class="el-fh-title el-display">{folder.title}</span>
+        {#if liveCounts && liveCounts.connected > 0}
+          <span
+            class="el-fh-live is-connected el-tabular"
+            title={t("folder.liveActiveCount", { count: liveCounts.connected })}
+            aria-label={t("folder.liveActiveCount", { count: liveCounts.connected })}
+          >
+            <span class="el-fh-live-dot" aria-hidden="true"></span>
+            {liveCounts.connected}
+          </span>
+        {/if}
+        {#if liveCounts && liveCounts.disconnected > 0}
+          <span
+            class="el-fh-live is-disconnected el-tabular"
+            title={t("folder.liveLostCount", { count: liveCounts.disconnected })}
+            aria-label={t("folder.liveLostCount", { count: liveCounts.disconnected })}
+          >
+            <SvgIcon name="triangle-alert" size={9} strokeWidth={2.2} />
+            {liveCounts.disconnected}
+          </span>
+        {/if}
         {#if totalCount > 0}
           <span class="el-fh-count el-tabular">{totalCount}</span>
         {/if}
@@ -482,6 +507,22 @@
   }
   .el-folder.is-sub.is-open {
     border-left-color: var(--el-gold-accent);
+  }
+  .el-folder.is-root.has-live {
+    border-color: rgba(45, 212, 191, 0.42);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.36), inset 0 0 0 1px rgba(45, 212, 191, 0.12);
+  }
+  .el-folder.is-sub.has-live {
+    border-color: rgba(45, 212, 191, 0.34);
+    border-left-color: var(--el-live-border);
+  }
+  .el-folder.is-root.has-live-disconnected {
+    border-color: rgba(240, 116, 62, 0.5);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.38), inset 0 0 0 1px rgba(240, 116, 62, 0.16);
+  }
+  .el-folder.is-sub.has-live-disconnected {
+    border-color: rgba(240, 116, 62, 0.42);
+    border-left-color: var(--el-live-warn-border);
   }
   .el-folder-head {
     display: flex;
@@ -598,6 +639,37 @@
     font-size: calc(12.5px * var(--el-text-scale, 1));
     letter-spacing: 0.02em;
     color: #e2cfa8;
+  }
+  .el-fh-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 17px;
+    padding: 0 5px;
+    border-radius: var(--el-radius-pill);
+    font-family: var(--el-font-body);
+    font-size: calc(9.5px * var(--el-text-scale, 1));
+    font-weight: 700;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .el-fh-live.is-connected {
+    color: #6ef7c8;
+    background: var(--el-live-pill-bg);
+    border: 1px solid var(--el-live-pill-border);
+  }
+  .el-fh-live.is-disconnected {
+    color: #ffb494;
+    background: var(--el-live-warn-pill-bg);
+    border: 1px solid var(--el-live-warn-pill-border);
+  }
+  .el-fh-live-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #2ee88a;
+    flex-shrink: 0;
+    animation: el-live-pulse 1.8s ease-in-out infinite;
   }
   .el-fh-count {
     font-family: var(--el-font-display);

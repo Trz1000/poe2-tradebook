@@ -159,9 +159,12 @@ export function detectLiveSearchStatus(
 
   // Step 1: Check only compact toast/alert/status nodes — NEVER read .search-bar.textContent (10k+ options!)
   const candidates = doc.querySelectorAll<HTMLElement>(
-    ".toast-message, .toast, .alert, .livesearch-status"
+    ".toast-message, .toast, .alert, .livesearch-status, .results .status, .resultset .status"
   );
   for (const el of candidates) {
+    if (el.hasAttribute("hidden") || el.classList.contains("hidden") || el.style?.display === "none") {
+      continue;
+    }
     if (el.childElementCount > 25) continue;
     const raw = el.textContent ?? "";
     if (raw.length > 500) continue;
@@ -173,6 +176,9 @@ export function detectLiveSearchStatus(
       alertText.includes("disconnected from live search") ||
       alertText.includes("live search: disconnected") ||
       alertText.includes("live search error") ||
+      alertText.includes("too many live searches") ||
+      alertText.includes("disconnected from server") ||
+      alertText.includes("you must be logged in to use live search") ||
       (alertText.includes("live search") &&
         (alertText.includes("disconnect") ||
           alertText.includes("failed to connect") ||
@@ -188,8 +194,27 @@ export function detectLiveSearchStatus(
     }
   }
 
-  // Step 2: Live search button
-  const btn = doc.querySelector<HTMLElement>(SELECTORS.liveSearchStatusBtn);
+  // Step 2: Live search button (with compact fallback scan inside .controls)
+  let btn = doc.querySelector<HTMLElement>(SELECTORS.liveSearchStatusBtn);
+  if (!btn) {
+    const controlBtns = doc.querySelectorAll<HTMLElement>(".controls button, .controls a.btn");
+    for (const candidate of controlBtns) {
+      if (
+        candidate.hasAttribute("hidden") ||
+        candidate.classList.contains("hidden") ||
+        candidate.style?.display === "none"
+      ) {
+        continue;
+      }
+      if (candidate.childElementCount > 10) continue;
+      const raw = candidate.textContent ?? "";
+      if (raw.length > 80) continue;
+      if (raw.toLowerCase().includes("live search")) {
+        btn = candidate;
+        break;
+      }
+    }
+  }
   if (btn) {
     const label = (btn.textContent ?? "").toLowerCase();
     const cls = (typeof btn.className === "string" ? btn.className : "").toLowerCase();

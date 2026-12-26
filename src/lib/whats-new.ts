@@ -5,9 +5,20 @@ export interface ReleaseNote {
   highlights: string[];
 }
 
-export const CURRENT_VERSION = "1.1.4";
+export const CURRENT_VERSION = "1.2.0";
 
 export const WHATS_NEW: ReleaseNote[] = [
+  {
+    version: "1.2.0",
+    date: "2026-12-25",
+    headline: "Cross-Tab Live Search Tracking, Highlights & Favicon Badges",
+    highlights: [
+      "Cross-tab live search tracking across all open Path of Exile 2 Trade tabs with zero new browser permissions, automatically cleaning up closed, reloaded, navigated, or Memory-Saver-discarded tabs.",
+      "Distinct sidebar highlights and pulsing LIVE badges on saved searches currently live-searching in any tab, amber-red LOST warning highlights for disconnected live searches, and live/disconnected count pills on folder headers (including collapsed folders and nested subfolders).",
+      "Click any live-highlighted bookmark in the sidebar to switch directly to its open live-search tab (focusing its window and cycling across duplicate live tabs), while Ctrl/Cmd+Click and middle-click still open a new tab.",
+      "Live Chrome tab favicon badges overlaying a vibrant emerald dot when connected or amber-red warning badge when disconnected, restoring the original PoE favicon cleanly when live search stops."
+    ]
+  },
   {
     version: "1.1.4",
     date: "2026-12-25",

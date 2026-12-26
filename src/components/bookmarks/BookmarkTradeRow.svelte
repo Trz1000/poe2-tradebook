@@ -15,6 +15,7 @@
     schedulePendingDelete
   } from "@/lib/services/pending-deletes";
   import { buildTradeUrl, getActiveLeague, isSameTradeSlug } from "@/lib/services/trade-location";
+  import { makeLiveSearchKey } from "@/lib/services/live-search";
   import {
     matchBookmarkIconWithSlug,
     matchItemIconSync,
@@ -43,6 +44,20 @@
   const isCurrent = $derived(isSameTradeSlug(ctx.getActiveLocation(), trade.location));
   const isCompleted = $derived(trade.completedAt !== null);
   const isArchived = $derived(trade.archivedAt !== null);
+  const liveKey = $derived(makeLiveSearchKey(trade.location));
+  const liveInfo = $derived(liveKey ? (ctx.getLiveByKey().get(liveKey) ?? null) : null);
+  const isLiveConnected = $derived(liveInfo?.status === "connected");
+  const isLiveDisconnected = $derived(liveInfo?.status === "disconnected");
+  const rowTooltip = $derived.by(() => {
+    if (!liveInfo) return trade.title;
+    if (isLiveConnected) {
+      if (liveInfo.tabCount > 1) {
+        return `${trade.title}\n${t("trade.liveSwitchMany", { count: liveInfo.tabCount })}`;
+      }
+      return `${trade.title}\n${liveInfo.inCurrentTab ? t("trade.liveHere") : t("trade.liveSwitch")}`;
+    }
+    return `${trade.title}\n${liveInfo.inCurrentTab && liveInfo.otherTabIds.length === 0 ? t("trade.liveLostHere") : t("trade.liveLostSwitch")}`;
+  });
   const pending = $derived.by(() => {
     const id = makePendingDeleteId("bookmark-trade", trade.folderId, trade.id);
     return ctx.getPendingDeletes().find((e) => e.id === id);
@@ -143,7 +158,16 @@
   }
 
   const menuItems = $derived.by<PortalMenuItem[]>(() => {
-    const items: PortalMenuItem[] = [
+    const items: PortalMenuItem[] = [];
+    if (liveInfo && liveInfo.otherTabIds.length > 0) {
+      items.push({
+        id: "switch-live",
+        label: t("trade.switchToLiveTab"),
+        icon: "external-link",
+        action: () => ctx.navigateTrade(trade, false)
+      });
+    }
+    items.push(
       {
         id: "complete",
         label: isCompleted ? t("trade.uncomplete") : t("trade.complete"),
@@ -174,7 +198,7 @@
         icon: "copy",
         action: () => void duplicateTrade(trade.id)
       }
-    ];
+    );
 
     items.push({
       id: "archive",
@@ -283,7 +307,7 @@
   </div>
 {:else}
   <div
-    class="el-trade-row {isCurrent ? 'is-current' : ''} {isCompleted ? 'is-done' : ''} {dropPos ? `drop-${dropPos}` : ''}"
+    class="el-trade-row {isCurrent ? 'is-current' : ''} {isCompleted ? 'is-done' : ''} {isLiveConnected ? 'is-live' : ''} {isLiveDisconnected ? 'is-live-disconnected' : ''} {dropPos ? `drop-${dropPos}` : ''}"
     draggable={!isRenaming}
     role="listitem"
     ondragstart={onDragStart}
@@ -321,7 +345,7 @@
       <button
         type="button"
         class="el-tr-main"
-        title={trade.title}
+        title={rowTooltip}
         onpointerdown={(e) => {
           if (e.button === 1) e.preventDefault();
         }}
@@ -348,6 +372,28 @@
           </span>
         {/if}
         <span class="el-tr-title">{trade.title}</span>
+        {#if liveInfo}
+          <span
+            class="el-tr-live-pill {isLiveConnected ? 'is-connected' : 'is-disconnected'}"
+            aria-hidden="true"
+          >
+            {#if isLiveConnected}
+              <span class="el-tr-live-dot"></span>
+              <span>
+                {liveInfo.tabCount > 1
+                  ? `${t("trade.liveBadge")} ×${liveInfo.tabCount}`
+                  : t("trade.liveBadge")}
+              </span>
+            {:else}
+              <SvgIcon name="triangle-alert" size={9} strokeWidth={2.2} />
+              <span>
+                {liveInfo.tabCount > 1
+                  ? `${t("trade.liveLostBadge")} ×${liveInfo.tabCount}`
+                  : t("trade.liveLostBadge")}
+              </span>
+            {/if}
+          </span>
+        {/if}
       </button>
     {/if}
 
@@ -474,6 +520,36 @@
   .el-trade-row.is-current .el-tr-title {
     color: var(--el-active-text);
   }
+  .el-trade-row.is-live {
+    border-left-color: var(--el-live-border);
+    background: var(--el-live-bg);
+  }
+  .el-trade-row.is-live .el-tr-title {
+    color: var(--el-live-text);
+  }
+  .el-trade-row.is-live:hover {
+    border-left-color: #5eead4;
+    background: linear-gradient(90deg, rgba(45, 212, 191, 0.24) 0%, rgba(45, 212, 191, 0.08) 100%);
+  }
+  .el-trade-row.is-live-disconnected {
+    border-left-color: var(--el-live-warn-border);
+    background: var(--el-live-warn-bg);
+  }
+  .el-trade-row.is-live-disconnected .el-tr-title {
+    color: var(--el-live-warn-text);
+  }
+  .el-trade-row.is-live-disconnected:hover {
+    border-left-color: #fb923c;
+    background: linear-gradient(90deg, rgba(240, 116, 62, 0.26) 0%, rgba(240, 116, 62, 0.08) 100%);
+  }
+  .el-trade-row.is-current.is-live {
+    border-left-color: var(--el-active-border);
+    box-shadow: inset 2px 0 0 var(--el-live-border);
+  }
+  .el-trade-row.is-current.is-live-disconnected {
+    border-left-color: var(--el-active-border);
+    box-shadow: inset 2px 0 0 var(--el-live-warn-border);
+  }
   .el-trade-row.drop-before::before,
   .el-trade-row.drop-after::after {
     content: "";
@@ -550,6 +626,7 @@
     display: block;
   }
   .el-tr-title {
+    min-width: 0;
     font-family: var(--el-font-display);
     font-variant-caps: normal;
     font-weight: 400;
@@ -560,6 +637,42 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .el-tr-live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 16px;
+    padding: 0 5px;
+    border-radius: var(--el-radius-pill);
+    font-family: var(--el-font-body);
+    font-size: calc(9px * var(--el-text-scale, 1));
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    line-height: 1;
+    flex-shrink: 0;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .el-tr-live-pill.is-connected {
+    color: #6ef7c8;
+    background: var(--el-live-pill-bg);
+    border: 1px solid var(--el-live-pill-border);
+    box-shadow: 0 0 8px rgba(45, 212, 191, 0.22);
+  }
+  .el-tr-live-pill.is-disconnected {
+    color: #ffb494;
+    background: var(--el-live-warn-pill-bg);
+    border: 1px solid var(--el-live-warn-pill-border);
+    box-shadow: 0 0 8px rgba(240, 116, 62, 0.22);
+  }
+  .el-tr-live-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #2ee88a;
+    flex-shrink: 0;
+    animation: el-live-pulse 1.8s ease-in-out infinite;
   }
   .el-tr-rename {
     flex: 1;

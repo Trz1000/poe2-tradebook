@@ -64,6 +64,8 @@ export const EN_STRINGS = {
   "folder.iconGroup.misc": "Miscellaneous",
   "folder.defaultName": "New folder",
   "folder.defaultSubName": "Subfolder",
+  "folder.liveActiveCount": "{count} active live search(es) in this folder",
+  "folder.liveLostCount": "{count} disconnected live search(es) in this folder",
 
   // Trade
   "trade.defaultName": "Saved search",
@@ -83,6 +85,14 @@ export const EN_STRINGS = {
   "trade.replaced": "Updated search URL.",
   "trade.copiedUrl": "Search URL copied.",
   "trade.noActiveSearch": "Open a PoE 2 trade search page first.",
+  "trade.liveBadge": "LIVE",
+  "trade.liveLostBadge": "LOST",
+  "trade.liveHere": "Live search active in this tab",
+  "trade.liveSwitch": "Live search active — click to switch to tab (Ctrl/middle-click for new tab)",
+  "trade.liveSwitchMany": "Live search active in {count} tabs — click to switch tab",
+  "trade.liveLostHere": "Live search disconnected in this tab",
+  "trade.liveLostSwitch": "Live search disconnected — click to switch to tab",
+  "trade.switchToLiveTab": "Switch to live tab",
 
   // Pinned Items
   "pins.title": "Pinned Items",

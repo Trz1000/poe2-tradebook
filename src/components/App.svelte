@@ -5,6 +5,7 @@
     type AppSettings,
     type BookmarkFolder,
     type BookmarkTrade,
+    type LiveSearchTabMap,
     type PendingDeleteEntry,
     type PinnedItem,
     type TradeLocation
@@ -28,6 +29,13 @@
   } from "@/lib/services/trade-location";
   import { inferSmartSearchTitle } from "@/lib/services/search-title";
   import { PageTitleSync } from "@/lib/services/page-title";
+  import { FaviconBadgeSync } from "@/lib/services/favicon-badge";
+  import {
+    reportCurrentTabLiveSearch,
+    subscribeLiveSearchState
+  } from "@/lib/services/live-search";
+  import { hasChromeRuntime } from "@/lib/services/storage-adapter";
+  import { detectLiveSearchStatus } from "@/lib/trade/dom";
   import { ResultActionsCoordinator } from "@/lib/features/result-actions";
   import type { AffixPlanStatus } from "@/lib/features/affix-planner";
   import { showHostToast } from "@/lib/services/flash";
@@ -41,9 +49,17 @@
   let pendingDeletes = $state<PendingDeleteEntry[]>([]);
   let lastSyncAt = $state<number | null>(null);
   let activeLocation = $state<TradeLocation | null>(getActiveTradeLocation());
+  let liveSearchTabs = $state<LiveSearchTabMap>({});
+  let currentTabId = $state<number | null>(null);
 
   const coordinator = new ResultActionsCoordinator();
-  const titleSync = new PageTitleSync();
+  const faviconSync = new FaviconBadgeSync();
+  const titleSync = new PageTitleSync({
+    onStatusChange: (status, location) => {
+      faviconSync.setStatus(status);
+      void reportCurrentTabLiveSearch(status, location);
+    }
+  });
 
   onMount(() => {
     let hlObserver: MutationObserver | null = null;
@@ -94,6 +110,13 @@
     void loadPinnedItems();
     void loadPendingDeletes();
 
+    const unsubLive = subscribeLiveSearchState((state) => {
+      liveSearchTabs = state.tabs;
+      if (state.currentTabId !== null) {
+        currentTabId = state.currentTabId;
+      }
+    });
+
     coordinator.start();
     titleSync.start(activeLocation, trades);
 
@@ -138,6 +161,41 @@
       titleSync.updateContext(loc, trades, url);
       startHighlightWatcherIfNeeded();
     });
+    const onPageHide = () => {
+      void reportCurrentTabLiveSearch("none", null);
+    };
+    const onPageShow = (ev: PageTransitionEvent) => {
+      if (!ev.persisted) return;
+      const status = detectLiveSearchStatus(document, window.location.href);
+      const loc = getActiveTradeLocation();
+      faviconSync.setStatus(status);
+      void reportCurrentTabLiveSearch(status, loc);
+    };
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
+
+    const onRuntimeMessage = (
+      message: unknown,
+      _sender: chrome.runtime.MessageSender,
+      sendResponse: (response?: unknown) => void
+    ) => {
+      if (
+        message &&
+        typeof message === "object" &&
+        (message as { type?: unknown }).type === "livesearch:ping"
+      ) {
+        sendResponse({
+          ok: true,
+          status: detectLiveSearchStatus(document, window.location.href),
+          location: getActiveTradeLocation()
+        });
+        return false;
+      }
+      return false;
+    };
+    if (hasChromeRuntime() && chrome.runtime?.onMessage) {
+      chrome.runtime.onMessage.addListener(onRuntimeMessage);
+    }
 
     // Listen for MAIN-world direct affix "+" / "−" action results
     const onAffixActionResult = (ev: Event) => {
@@ -182,6 +240,8 @@
     return () => {
       coordinator.stop();
       titleSync.stop();
+      faviconSync.stop();
+      void reportCurrentTabLiveSearch("none", null);
       stopHighlightWatcher();
       unsubSettings();
       unsubBookmarks();
@@ -189,6 +249,12 @@
       unsubDeletes();
       unsubSync();
       unsubLoc();
+      unsubLive();
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
+      if (hasChromeRuntime() && chrome.runtime?.onMessage) {
+        chrome.runtime.onMessage.removeListener(onRuntimeMessage);
+      }
       window.removeEventListener("ptb:affix-action-result", onAffixActionResult);
     };
   });
@@ -202,5 +268,7 @@
   {pendingDeletes}
   {lastSyncAt}
   {activeLocation}
+  {liveSearchTabs}
+  {currentTabId}
   suggestTradeTitle={() => inferSmartSearchTitle(activeLocation, trades)}
 />

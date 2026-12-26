@@ -4,6 +4,7 @@
     type AppSettings,
     type BookmarkFolder,
     type BookmarkTrade,
+    type LiveSearchTabMap,
     type PendingDeleteEntry,
     type PinnedItem,
     type TradeLocation
@@ -34,6 +35,8 @@
     pendingDeletes: PendingDeleteEntry[];
     lastSyncAt: number | null;
     activeLocation: TradeLocation | null;
+    liveSearchTabs: LiveSearchTabMap;
+    currentTabId: number | null;
     suggestTradeTitle: () => Promise<string>;
   }
 
@@ -45,6 +48,8 @@
     pendingDeletes,
     lastSyncAt,
     activeLocation,
+    liveSearchTabs,
+    currentTabId,
     suggestTradeTitle
   }: Props = $props();
 
@@ -234,6 +239,8 @@
           {pins}
           {pendingDeletes}
           {activeLocation}
+          {liveSearchTabs}
+          {currentTabId}
           {suggestTradeTitle}
         />
       {:else if page === "settings"}

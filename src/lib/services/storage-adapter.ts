@@ -107,5 +107,6 @@ export const STORAGE_KEYS = {
   folderExpanded: "ptb:folder-expanded",
   ninjaRatesPrefix: "ptb:ninja-rates:",
   tabScrollPrefix: "ptb:tab-scroll:",
-  oplogPrefix: "ptb:oplog:"
+  oplogPrefix: "ptb:oplog:",
+  liveSearchTabs: "ptb:live-search-tabs"
 } as const;
