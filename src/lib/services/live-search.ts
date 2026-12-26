@@ -34,6 +34,10 @@ export function isValidLiveSearchState(value: unknown): value is LiveSearchState
   return value === "connected" || value === "disconnected" || value === "none";
 }
 
+function normalizeLiveSlug(raw: string): string {
+  return raw.trim().replace(/\/live\/?$/i, "").replace(/\/+$/, "").trim();
+}
+
 export function sanitizeTradeLocation(raw: unknown): TradeLocation | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const rec = raw as Record<string, unknown>;
@@ -44,15 +48,17 @@ export function sanitizeTradeLocation(raw: unknown): TradeLocation | null {
     version: rec.version,
     type: rec.type,
     league,
-    slug: rec.slug
+    slug: normalizeLiveSlug(rec.slug)
   };
 }
 
 export function makeLiveSearchKey(
   loc: Pick<TradeLocation, "version" | "type" | "slug"> | null | undefined
 ): string {
-  if (!loc || !loc.slug) return "";
-  return `${loc.version}:${loc.type}:${loc.slug}`;
+  if (!loc || typeof loc.slug !== "string") return "";
+  const slug = normalizeLiveSlug(loc.slug);
+  if (!slug) return "";
+  return `${loc.version}:${loc.type}:${slug}`;
 }
 
 export function sanitizeLiveSearchTabMap(raw: unknown): LiveSearchTabMap {
@@ -403,6 +409,55 @@ export function computeFolderLiveCounts(
   return out;
 }
 
+export function mergeLocalLiveTabState(
+  tabs: LiveSearchTabMap,
+  currentTabId: number | null,
+  status: LiveSearchState,
+  location: TradeLocation | null
+): { tabs: LiveSearchTabMap; effectiveTabId: number | null } {
+  const key = makeLiveSearchKey(location);
+  const slotId = currentTabId !== null ? currentTabId : -1;
+  const slotKey = String(slotId);
+
+  if (!isActiveStatus(status) || !location || !key) {
+    if (currentTabId !== null && slotKey in tabs) {
+      const next: LiveSearchTabMap = {};
+      for (const [k, v] of Object.entries(tabs)) {
+        if (k !== slotKey) next[k] = v;
+      }
+      return { tabs: next, effectiveTabId: currentTabId };
+    }
+    return { tabs, effectiveTabId: currentTabId };
+  }
+
+  const existing = tabs[slotKey];
+  if (
+    existing &&
+    existing.key === key &&
+    existing.status === status &&
+    existing.league === location.league
+  ) {
+    return { tabs, effectiveTabId: slotId };
+  }
+
+  const cleanSlug = normalizeLiveSlug(location.slug);
+  const next: LiveSearchTabMap = {
+    ...tabs,
+    [slotKey]: {
+      tabId: slotId,
+      windowId: existing?.windowId ?? null,
+      key,
+      version: location.version,
+      type: location.type,
+      slug: cleanSlug,
+      league: location.league,
+      status,
+      updatedAt: existing?.updatedAt ?? Date.now()
+    }
+  };
+  return { tabs: next, effectiveTabId: slotId };
+}
+
 export async function loadLiveSearchState(): Promise<{
   tabs: LiveSearchTabMap;
   currentTabId: number | null;
@@ -443,42 +498,79 @@ export function subscribeLiveSearchState(
 ): () => void {
   let disposed = false;
   let lastCurrentTabId: number | null = null;
-
-  void loadLiveSearchState().then((state) => {
-    if (disposed) return;
-    lastCurrentTabId = state.currentTabId;
-    listener(state);
-  });
-
-  if (!hasChromeStorage() || !chrome.storage?.onChanged) {
-    return () => {
-      disposed = true;
-    };
-  }
+  let receivedStorageEvent = false;
+  let latestStorageTabs: LiveSearchTabMap = {};
 
   const onChange = (
     changes: Record<string, chrome.storage.StorageChange>,
     area: string
   ) => {
     if (disposed || area !== "local" || !(STORAGE_KEYS.liveSearchTabs in changes)) return;
+    receivedStorageEvent = true;
+    latestStorageTabs = sanitizeLiveSearchTabMap(changes[STORAGE_KEYS.liveSearchTabs].newValue);
     listener({
-      tabs: sanitizeLiveSearchTabMap(changes[STORAGE_KEYS.liveSearchTabs].newValue),
+      tabs: latestStorageTabs,
       currentTabId: lastCurrentTabId
     });
   };
 
-  chrome.storage.onChanged.addListener(onChange);
+  const hasStorageEvents = hasChromeStorage() && Boolean(chrome.storage?.onChanged);
+  if (hasStorageEvents) {
+    chrome.storage.onChanged.addListener(onChange);
+  }
+
+  void loadLiveSearchState().then((state) => {
+    if (disposed) return;
+    if (state.currentTabId !== null) {
+      lastCurrentTabId = state.currentTabId;
+    }
+    if (receivedStorageEvent) {
+      if (state.currentTabId !== null) {
+        listener({ tabs: latestStorageTabs, currentTabId: lastCurrentTabId });
+      }
+      return;
+    }
+    listener(state);
+  });
+
   return () => {
     disposed = true;
-    chrome.storage.onChanged.removeListener(onChange);
+    if (hasStorageEvents) {
+      chrome.storage.onChanged.removeListener(onChange);
+    }
   };
 }
 
 export async function reportCurrentTabLiveSearch(
   status: LiveSearchState,
   location: TradeLocation | null
-): Promise<void> {
-  await safeSendMessage({ type: "livesearch:report", status, location });
+): Promise<{ ok: boolean; currentTabId: number | null; tabs: LiveSearchTabMap } | null> {
+  const plainLocation: TradeLocation | null = location
+    ? {
+        version: location.version,
+        type: location.type,
+        league: typeof location.league === "string" ? location.league : "",
+        slug: typeof location.slug === "string" ? normalizeLiveSlug(location.slug) : ""
+      }
+    : null;
+  const res = await safeSendMessage<{
+    ok?: boolean;
+    currentTabId?: unknown;
+    tabs?: unknown;
+  }>({
+    type: "livesearch:report",
+    status,
+    location: plainLocation
+  });
+  if (!res?.ok) return null;
+  return {
+    ok: true,
+    currentTabId:
+      typeof res.currentTabId === "number" && Number.isInteger(res.currentTabId)
+        ? res.currentTabId
+        : null,
+    tabs: sanitizeLiveSearchTabMap(res.tabs)
+  };
 }
 
 export async function focusLiveSearchTab(

@@ -5,9 +5,18 @@ export interface ReleaseNote {
   highlights: string[];
 }
 
-export const CURRENT_VERSION = "1.2.0";
+export const CURRENT_VERSION = "1.2.1";
 
 export const WHATS_NEW: ReleaseNote[] = [
+  {
+    version: "1.2.1",
+    date: "2026-12-25",
+    headline: "Instant Sidebar Live-Search Sync & Cleaner Tab Titles",
+    highlights: [
+      "Fixed cross-tab live-search reporting so sidebar bookmark rows and folder counts highlight immediately in sync with the live favicon dot — plain-cloning Svelte 5 reactive locations, re-parsing the active URL on status checks, merging local tab live status without waiting on background round-trips, and eliminating startup and tab-reload storage races.",
+      "Removed the redundant ⚡ and ⚠️ emoji prefixes from live-search tab titles (relying on the live emerald/amber-red favicon badge instead) while continuing to preserve PoE 2 Trade (N) woop counts."
+    ]
+  },
   {
     version: "1.2.0",
     date: "2026-12-25",

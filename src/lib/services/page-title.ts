@@ -2,7 +2,7 @@ import type { BookmarkTrade, LiveSearchState, TradeLocation } from "./types";
 import { detectLiveSearchStatus } from "../trade/dom";
 import { SELECTORS } from "../trade/selectors";
 import { makeLiveSearchKey } from "./live-search";
-import { isSameTradeSlug } from "./trade-location";
+import { isSameTradeSlug, parseTradeLocation } from "./trade-location";
 import { inferSmartSearchTitle } from "./search-title";
 
 export type { LiveSearchState } from "./types";
@@ -43,9 +43,7 @@ export function formatTabTitleWithLiveStatus(
     status !== "none" && woopCount !== null && Number.isInteger(woopCount) && woopCount > 0
       ? `(${woopCount}) `
       : "";
-  if (status === "connected") return `${countPrefix}⚡ ${cleaned}`;
-  if (status === "disconnected") return `${countPrefix}⚠️ ${cleaned}`;
-  return cleaned;
+  return `${countPrefix}${cleaned}`;
 }
 
 function sanitizeDefaultSiteTitle(rawTitle: string): string {
@@ -108,6 +106,7 @@ export class PageTitleSync {
   private readonly onStatusChange?: (status: LiveSearchState, location: TradeLocation | null) => void;
   private lastReportedSig = "";
   private lastLiveStatus: LiveSearchState = "none";
+  private lastLiveLocation: TradeLocation | null = null;
 
   constructor(options?: {
     onStatusChange?: (status: LiveSearchState, location: TradeLocation | null) => void;
@@ -116,7 +115,7 @@ export class PageTitleSync {
   }
 
   getCurrentLiveStatus(): { status: LiveSearchState; location: TradeLocation | null } {
-    return { status: this.lastLiveStatus, location: this.activeLocation };
+    return { status: this.lastLiveStatus, location: this.lastLiveLocation ?? this.activeLocation };
   }
 
   private readonly onBridgeReady = () => {
@@ -150,6 +149,7 @@ export class PageTitleSync {
     this.pendingTitleReapply = false;
     this.lastReportedSig = "";
     this.lastLiveStatus = "none";
+    this.lastLiveLocation = null;
     this.defaultSiteTitle = sanitizeDefaultSiteTitle(document.title);
     this.woopCount = parseWoopCount(document.title);
 
@@ -407,7 +407,19 @@ export class PageTitleSync {
   private applyStatusOnly(): void {
     const currentUrl = getCurrentWindowUrl() || this.activeUrl;
     const status = detectLiveSearchStatus(document, currentUrl);
+    const parsedFromUrl = currentUrl ? parseTradeLocation(currentUrl) : null;
+    const rawLocation = parsedFromUrl ?? this.activeLocation;
+    const effectiveLocation: TradeLocation | null = rawLocation
+      ? {
+          version: rawLocation.version,
+          type: rawLocation.type,
+          league: rawLocation.league,
+          slug: rawLocation.slug
+        }
+      : null;
+
     this.lastLiveStatus = status;
+    this.lastLiveLocation = effectiveLocation;
     if (status === "none") {
       this.woopCount = null;
     }
@@ -421,10 +433,10 @@ export class PageTitleSync {
       document.title = next;
     }
     if (this.running) {
-      const sig = `${status}|${makeLiveSearchKey(this.activeLocation)}|${this.activeLocation?.league ?? ""}`;
+      const sig = `${status}|${makeLiveSearchKey(effectiveLocation)}|${effectiveLocation?.league ?? ""}`;
       if (sig !== this.lastReportedSig) {
         this.lastReportedSig = sig;
-        this.onStatusChange?.(status, this.activeLocation);
+        this.onStatusChange?.(status, effectiveLocation);
       }
     }
     if (this.running && !this.observedTitleEl) {
@@ -460,6 +472,7 @@ export class PageTitleSync {
     this.lastAppliedTitle = "";
     this.lastReportedSig = "";
     this.lastLiveStatus = "none";
+    this.lastLiveLocation = null;
     this.detachListeners();
   }
 }

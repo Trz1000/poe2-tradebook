@@ -15,7 +15,7 @@ A refined, dark-obsidian and antique-gold Chrome MV3 companion sidebar and resul
 - **Unified Result-Row Action Bar:** Clean `28×28` Lucide actions restyling native Copy and Filter-by-Stats alongside Pin and optional PoeDB lookup.
 - **Unified PoE 2 Copy Item (PoB 2 & Craft of Exile):** Emits advanced item text compatible with both Path of Building 2 (`Item.lua`) and Craft of Exile (`poe2Item`).
 - **Affix Controls & Stat Filter Drag-and-Drop:** Right-click any mod for a floating `+ Add` / `− Exclude` mini pill (or use `Alt+Click` / `Alt+Shift+Click`) to add filters to AND or exclude via NOT stat groups with zero overlap, plus drag-and-drop stat filter reordering within and between stat groups.
-- **Quality of Life:** Inline Mageblood `Legacy of X` effect descriptions with duplicate-stack scaling, auto-fuzzy (`~`) multiselect input prefixing, optional lazy `poe.ninja` equivalent currency pricing, and live-search tab title badges (`⚡` / `⚠️`).
+- **Quality of Life:** Inline Mageblood `Legacy of X` effect descriptions with duplicate-stack scaling, auto-fuzzy (`~`) multiselect input prefixing, optional lazy `poe.ninja` equivalent currency pricing, and cross-tab live-search tracking (highlighted sidebar rows, collapsed folder live counts, click-to-switch tabs, and live tab favicon badges).
 - **Chrome Sync, Backups & Sharing:** Single-source CRDT oplog Chrome Sync with durable local journaling, JSON backup (`schema: 1`) export/import, and portable single-folder share-code export/import.
 
 ## Installation

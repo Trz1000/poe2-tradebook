@@ -2,6 +2,12 @@
 
 All notable changes to **PoE2 TradeBook** are documented in this file.
 
+## [1.2.1] - 2026-12-25
+
+### Fixed
+- Fixed cross-tab live-search reporting so sidebar bookmark rows and folder counts highlight immediately in sync with the live favicon dot — plain-cloning Svelte 5 reactive locations, re-parsing the active URL on status checks, merging local tab live status without waiting on background round-trips, and eliminating startup and tab-reload storage races.
+- Removed the redundant ⚡ and ⚠️ emoji prefixes from live-search tab titles (relying on the live emerald/amber-red favicon badge instead) while continuing to preserve PoE 2 Trade (N) woop counts.
+
 ## [1.2.0] - 2026-12-25
 
 ### Added

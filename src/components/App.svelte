@@ -5,6 +5,7 @@
     type AppSettings,
     type BookmarkFolder,
     type BookmarkTrade,
+    type LiveSearchState,
     type LiveSearchTabMap,
     type PendingDeleteEntry,
     type PinnedItem,
@@ -31,6 +32,7 @@
   import { PageTitleSync } from "@/lib/services/page-title";
   import { FaviconBadgeSync } from "@/lib/services/favicon-badge";
   import {
+    mergeLocalLiveTabState,
     reportCurrentTabLiveSearch,
     subscribeLiveSearchState
   } from "@/lib/services/live-search";
@@ -51,13 +53,45 @@
   let activeLocation = $state<TradeLocation | null>(getActiveTradeLocation());
   let liveSearchTabs = $state<LiveSearchTabMap>({});
   let currentTabId = $state<number | null>(null);
+  let currentLiveStatus = $state<LiveSearchState>("none");
+  let currentLiveLocation = $state<TradeLocation | null>(null);
+
+  const effectiveLiveState = $derived(
+    mergeLocalLiveTabState(liveSearchTabs, currentTabId, currentLiveStatus, currentLiveLocation)
+  );
+
+  function cloneTradeLocation(loc: TradeLocation | null): TradeLocation | null {
+    return loc
+      ? { version: loc.version, type: loc.type, league: loc.league, slug: loc.slug }
+      : null;
+  }
+
+  let reportGen = 0;
+  let unmounted = false;
+
+  function syncCurrentTabLiveStatus(status: LiveSearchState, location: TradeLocation | null) {
+    const plainLocation = cloneTradeLocation(location);
+    faviconSync.setStatus(status);
+    currentLiveStatus = status;
+    currentLiveLocation = plainLocation;
+    if (plainLocation?.slug && (!activeLocation || activeLocation.slug !== plainLocation.slug)) {
+      activeLocation = plainLocation;
+    }
+    const gen = ++reportGen;
+    void reportCurrentTabLiveSearch(status, plainLocation).then((res) => {
+      if (unmounted || gen !== reportGen || !res?.ok) return;
+      liveSearchTabs = res.tabs;
+      if (res.currentTabId !== null) {
+        currentTabId = res.currentTabId;
+      }
+    });
+  }
 
   const coordinator = new ResultActionsCoordinator();
   const faviconSync = new FaviconBadgeSync();
   const titleSync = new PageTitleSync({
     onStatusChange: (status, location) => {
-      faviconSync.setStatus(status);
-      void reportCurrentTabLiveSearch(status, location);
+      syncCurrentTabLiveStatus(status, location);
     }
   });
 
@@ -118,7 +152,7 @@
     });
 
     coordinator.start();
-    titleSync.start(activeLocation, trades);
+    titleSync.start(cloneTradeLocation(activeLocation), trades);
 
     let hasLoadedResultSettings = false;
     let prevResultSig = "";
@@ -144,7 +178,7 @@
     const unsubBookmarks = subscribeBookmarks((snap) => {
       folders = snap.folders;
       trades = snap.trades;
-      titleSync.updateContext(activeLocation, trades);
+      titleSync.updateContext(cloneTradeLocation(activeLocation), trades);
     });
     const unsubPins = subscribePinnedItems((list) => {
       pins = list;
@@ -162,14 +196,15 @@
       startHighlightWatcherIfNeeded();
     });
     const onPageHide = () => {
+      currentLiveStatus = "none";
+      currentLiveLocation = null;
       void reportCurrentTabLiveSearch("none", null);
     };
     const onPageShow = (ev: PageTransitionEvent) => {
       if (!ev.persisted) return;
       const status = detectLiveSearchStatus(document, window.location.href);
       const loc = getActiveTradeLocation();
-      faviconSync.setStatus(status);
-      void reportCurrentTabLiveSearch(status, loc);
+      syncCurrentTabLiveStatus(status, loc);
     };
     window.addEventListener("pagehide", onPageHide);
     window.addEventListener("pageshow", onPageShow);
@@ -238,6 +273,7 @@
     startHighlightWatcherIfNeeded();
 
     return () => {
+      unmounted = true;
       coordinator.stop();
       titleSync.stop();
       faviconSync.stop();
@@ -268,7 +304,7 @@
   {pendingDeletes}
   {lastSyncAt}
   {activeLocation}
-  {liveSearchTabs}
-  {currentTabId}
+  liveSearchTabs={effectiveLiveState.tabs}
+  currentTabId={effectiveLiveState.effectiveTabId}
   suggestTradeTitle={() => inferSmartSearchTitle(activeLocation, trades)}
 />

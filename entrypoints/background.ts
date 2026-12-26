@@ -276,9 +276,12 @@ export default defineBackground(() => {
       return;
     }
     if (changeInfo.status === "loading") {
+      if (!liveSearchRegistry.isHydrated() || liveSearchRegistry.hasTabSync(tabId)) {
+        recentlyClearedOnLoad.add(tabId);
+      }
       void liveSearchRegistry.removeTab(tabId).then((removed) => {
-        if (removed) {
-          recentlyClearedOnLoad.add(tabId);
+        if (!removed) {
+          recentlyClearedOnLoad.delete(tabId);
         }
       });
       return;
@@ -551,6 +554,9 @@ export default defineBackground(() => {
         typeof sender.tab?.windowId === "number" && Number.isInteger(sender.tab.windowId)
           ? sender.tab.windowId
           : null;
+      if (status !== "none" && location?.slug) {
+        recentlyClearedOnLoad.delete(tabId);
+      }
       void liveSearchRegistry
         .reportTab({ tabId, windowId, status, location })
         .then((tabs) => sendResponse({ ok: true, currentTabId: tabId, tabs }))

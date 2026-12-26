@@ -6,7 +6,10 @@ import {
   computeFolderLiveCounts,
   indexLiveSearchTabsByKey,
   makeLiveSearchKey,
-  sanitizeLiveSearchTabMap
+  mergeLocalLiveTabState,
+  reportCurrentTabLiveSearch,
+  sanitizeLiveSearchTabMap,
+  subscribeLiveSearchState
 } from "@/lib/services/live-search";
 import { FaviconBadgeSync } from "@/lib/services/favicon-badge";
 import { PageTitleSync } from "@/lib/services/page-title";
@@ -75,6 +78,8 @@ describe("Live Search keys and sanitization", () => {
       makeLiveSearchKey({ version: "poe1", type: "exchange", slug: "xyz" }),
       "poe1:exchange:xyz"
     );
+    assert.equal(makeLiveSearchKey(makeLoc("abc123/live", "Standard")), "poe2:search:abc123");
+    assert.equal(makeLiveSearchKey(makeLoc(" abc123/ ", "Standard")), "poe2:search:abc123");
   });
 
   it("sanitizeLiveSearchTabMap keeps valid entries and drops malformed records", () => {
@@ -587,9 +592,11 @@ describe("PageTitleSync status callback & expanded detectLiveSearchStatus", () =
       sync.updateContext(parseTradeLocation(urlB), [], urlB);
       assert.deepEqual(events[events.length - 1], { status: "none", slug: "abc1" });
 
-      // Navigate to new live slug -> emits "connected" for def2
+      // Even if activeLocation still held old slug, applyStatusOnly parses fresh window.location.href
       currentHref = urlC;
-      sync.updateContext(parseTradeLocation(urlC), [], urlC);
+      btn.className = "livesearch-btn active";
+      btn.textContent = "Deactivate Live Search";
+      await sync.refresh();
       assert.deepEqual(events[events.length - 1], { status: "connected", slug: "def2" });
 
       await new Promise((resolve) => setTimeout(resolve, 25));
@@ -605,6 +612,133 @@ describe("PageTitleSync status callback & expanded detectLiveSearchStatus", () =
         prevMO;
       (globalThis as unknown as { Event: typeof Event }).Event = prevEvent;
       (globalThis as unknown as { CustomEvent: typeof CustomEvent }).CustomEvent = prevCE;
+    }
+  });
+
+  it("mergeLocalLiveTabState highlights current tab immediately and removes cleanly on none", () => {
+    const loc = makeLoc("hh99", "Standard");
+    const optimistic = mergeLocalLiveTabState({}, null, "connected", loc);
+    assert.equal(optimistic.effectiveTabId, -1);
+    const indexed = indexLiveSearchTabsByKey(optimistic.tabs, optimistic.effectiveTabId);
+    assert.equal(indexed.get("poe2:search:hh99")?.status, "connected");
+    assert.equal(indexed.get("poe2:search:hh99")?.inCurrentTab, true);
+
+    const existing = {
+      "42": {
+        tabId: 42,
+        windowId: 1,
+        key: "poe2:search:hh99",
+        version: "poe2" as const,
+        type: "search" as const,
+        slug: "hh99",
+        league: "Standard",
+        status: "connected" as const,
+        updatedAt: 500
+      }
+    };
+    const cleared = mergeLocalLiveTabState(existing, 42, "none", loc);
+    assert.deepEqual(cleared.tabs, {});
+    assert.equal(cleared.effectiveTabId, 42);
+  });
+
+  it("reportCurrentTabLiveSearch clones Svelte-style Proxies and subscribeLiveSearchState prevents stale get-state overwrites", async () => {
+    const prevChrome = (globalThis as unknown as { chrome?: unknown }).chrome;
+    const onChangedListeners: Array<
+      (changes: Record<string, { newValue?: unknown }>, area: string) => void
+    > = [];
+    let sentLocation: unknown = null;
+    const pendingGetState: { resolve: ((resp: unknown) => void) | null } = { resolve: null };
+
+    const fakeChrome = {
+      runtime: {
+        id: "test-ext-id",
+        lastError: null,
+        sendMessage(msg: Record<string, unknown>, cb: (resp: unknown) => void) {
+          if (msg.type === "livesearch:report") {
+            // structuredClone throws if Proxy was not stripped
+            sentLocation = structuredClone(msg.location);
+            cb({
+              ok: true,
+              currentTabId: 42,
+              tabs: {
+                "42": {
+                  tabId: 42,
+                  windowId: 1,
+                  key: "poe2:search:prox1",
+                  version: "poe2",
+                  type: "search",
+                  slug: "prox1",
+                  league: "Standard",
+                  status: "connected",
+                  updatedAt: 100
+                }
+              }
+            });
+            return;
+          }
+          if (msg.type === "livesearch:get-state") {
+            pendingGetState.resolve = cb;
+          }
+        }
+      },
+      storage: {
+        local: {
+          async get() {
+            return {};
+          },
+          async set() {},
+          async remove() {}
+        },
+        onChanged: {
+          addListener(fn: (changes: Record<string, { newValue?: unknown }>, area: string) => void) {
+            onChangedListeners.push(fn);
+          },
+          removeListener(fn: (changes: Record<string, { newValue?: unknown }>, area: string) => void) {
+            const idx = onChangedListeners.indexOf(fn);
+            if (idx >= 0) onChangedListeners.splice(idx, 1);
+          }
+        }
+      }
+    };
+    (globalThis as unknown as { chrome: unknown }).chrome = fakeChrome;
+
+    try {
+      const proxiedLoc = new Proxy(makeLoc("prox1/live", "Standard"), {});
+      assert.throws(() => structuredClone(proxiedLoc), /DataCloneError|could not be cloned/i);
+      const reportRes = await reportCurrentTabLiveSearch("connected", proxiedLoc);
+      assert.equal(reportRes?.ok, true);
+      assert.equal(reportRes?.currentTabId, 42);
+      assert.deepEqual(sentLocation, makeLoc("prox1", "Standard"));
+
+      // Subscribe, fire newer storage change BEFORE slow get-state resolves with empty {}
+      const snapshots: Array<{ keys: string[]; tabId: number | null }> = [];
+      const unsub = subscribeLiveSearchState((st) => {
+        snapshots.push({ keys: Object.keys(st.tabs), tabId: st.currentTabId });
+      });
+
+      const liveTabs = {
+        "42": {
+          tabId: 42,
+          windowId: 1,
+          key: "poe2:search:prox1",
+          version: "poe2",
+          type: "search",
+          slug: "prox1",
+          league: "Standard",
+          status: "connected",
+          updatedAt: 200
+        }
+      };
+      for (const fn of onChangedListeners) {
+        fn({ [STORAGE_KEYS.liveSearchTabs]: { newValue: liveTabs } }, "local");
+      }
+      pendingGetState.resolve?.({ ok: true, currentTabId: 42, tabs: {} });
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      assert.deepEqual(snapshots[snapshots.length - 1], { keys: ["42"], tabId: 42 });
+      unsub();
+    } finally {
+      (globalThis as unknown as { chrome: unknown }).chrome = prevChrome;
     }
   });
 });

@@ -31,11 +31,11 @@ import {
 import type { BookmarkTrade, TradeLocation } from "@/lib/services/types";
 
 describe("Page Title, Mageblood Legacies, and Trade Location", () => {
-  it("prefixes live-search status cleanly without duplicating badges", () => {
-    assert.equal(formatTabTitleWithLiveStatus("Jewels - PoE 2 Trade", "connected"), "⚡ Jewels - PoE 2 Trade");
+  it("keeps tab titles clean without emoji prefixes while stripping legacy ⚡/⚠️ badges", () => {
+    assert.equal(formatTabTitleWithLiveStatus("Jewels - PoE 2 Trade", "connected"), "Jewels - PoE 2 Trade");
     assert.equal(
       formatTabTitleWithLiveStatus("⚡ Jewels - PoE 2 Trade", "disconnected"),
-      "⚠️ Jewels - PoE 2 Trade"
+      "Jewels - PoE 2 Trade"
     );
     assert.equal(formatTabTitleWithLiveStatus("⚠️ Jewels - PoE 2 Trade", "none"), "Jewels - PoE 2 Trade");
   });
@@ -363,18 +363,18 @@ describe("Page Title, Mageblood Legacies, and Trade Location", () => {
 
     assert.equal(
       formatTabTitleWithLiveStatus("Headhunter - PoE 2 Trade", "connected", 3),
-      "(3) ⚡ Headhunter - PoE 2 Trade"
+      "(3) Headhunter - PoE 2 Trade"
     );
     assert.equal(
       formatTabTitleWithLiveStatus("(5) ⚡ Headhunter - PoE 2 Trade", "disconnected", 2),
-      "(2) ⚠️ Headhunter - PoE 2 Trade"
+      "(2) Headhunter - PoE 2 Trade"
     );
     assert.equal(
       formatTabTitleWithLiveStatus("(3) ⚡ Headhunter - PoE 2 Trade", "none", 3),
       "Headhunter - PoE 2 Trade"
     );
-    assert.equal(formatTabTitleWithLiveStatus("(3) ⚡ ", "connected", 3), "(3) ⚡ Path of Exile 2 Trade");
-    assert.equal(formatTabTitleWithLiveStatus("Jewels - PoE 2 Trade", "connected"), "⚡ Jewels - PoE 2 Trade");
+    assert.equal(formatTabTitleWithLiveStatus("(3) ⚡ ", "connected", 3), "(3) Path of Exile 2 Trade");
+    assert.equal(formatTabTitleWithLiveStatus("Jewels - PoE 2 Trade", "connected"), "Jewels - PoE 2 Trade");
   });
 
   it("detectLiveSearchStatus uses /live URL fallback while letting disconnects override it", () => {
@@ -559,7 +559,7 @@ describe("PageTitleSync end-to-end recovery", () => {
     };
   };
 
-  it("restores item title and icon immediately on external title overwrite and preserves/clears woop count", async () => {
+  it("restores item title immediately on external title overwrite and preserves/clears woop count", async () => {
     const url = "https://www.pathofexile.com/trade2/search/poe2/Standard/hh123/live";
     const env = setupDomHarness(
       "<!doctype html><html><head><title>Trade - Path of Exile</title></head><body><button class='livesearch-btn active'>Deactivate Live Search</button></body></html>",
@@ -571,25 +571,25 @@ describe("PageTitleSync end-to-end recovery", () => {
     try {
       sync.start(loc, trades, url);
       await flushAsync();
-      assert.equal(env.document.title, "⚡ Headhunter - PoE 2 Trade");
+      assert.equal(env.document.title, "Headhunter - PoE 2 Trade");
 
       const titleEl = env.document.querySelector("title")!;
       // Simulate PoE Trade resetting tab title completely
       env.document.title = "Trade - Path of Exile";
       env.notifyObservers(titleEl);
-      assert.equal(env.document.title, "⚡ Headhunter - PoE 2 Trade");
+      assert.equal(env.document.title, "Headhunter - PoE 2 Trade");
 
       // Simulate PoE Trade adding a (3) woop notification prefix
       env.document.title = "(3) Trade - Path of Exile";
       env.notifyObservers(titleEl);
       // Throttle allows immediate leading-edge recovery after >=100ms, or trailing within 100ms
       await flushAsync(130);
-      assert.equal(env.document.title, "(3) ⚡ Headhunter - PoE 2 Trade");
+      assert.equal(env.document.title, "(3) Headhunter - PoE 2 Trade");
 
       // Simulate PoE clearing woop count when user focuses tab
       env.document.title = "Trade - Path of Exile";
       env.window.dispatchEvent(new Event("focus"));
-      assert.equal(env.document.title, "⚡ Headhunter - PoE 2 Trade");
+      assert.equal(env.document.title, "Headhunter - PoE 2 Trade");
     } finally {
       sync.stop();
       env.restore();
@@ -620,12 +620,12 @@ describe("PageTitleSync end-to-end recovery", () => {
     env.window.addEventListener("ptb:read-search-meta", onMetaReq);
     try {
       sync.start(loc, [], url);
-      assert.equal(env.document.title, "⚡ Trade - Path of Exile");
+      assert.equal(env.document.title, "Trade - Path of Exile");
 
       bridgeTitle = "Ingenuity";
       env.window.dispatchEvent(new CustomEvent("ptb:bridge-ready"));
       await flushAsync();
-      assert.equal(env.document.title, "⚡ Ingenuity - PoE 2 Trade");
+      assert.equal(env.document.title, "Ingenuity - PoE 2 Trade");
     } finally {
       env.window.removeEventListener("ptb:read-search-meta", onMetaReq);
       sync.stop();
@@ -659,12 +659,14 @@ describe("PageTitleSync end-to-end recovery", () => {
       // Toggle into /live without losing the title synchronously
       env.setUrl(liveUrl);
       sync.updateContext(parseTradeLocation(liveUrl), [], liveUrl);
-      assert.equal(env.document.title, "⚡ Original Sin - PoE 2 Trade");
+      assert.equal(env.document.title, "Original Sin - PoE 2 Trade");
+      assert.equal(sync.getCurrentLiveStatus().status, "connected");
 
       // Toggle back to non-live
       env.setUrl(normalUrl);
       sync.updateContext(parseTradeLocation(normalUrl), [], normalUrl);
       assert.equal(env.document.title, "Original Sin - PoE 2 Trade");
+      assert.equal(sync.getCurrentLiveStatus().status, "none");
 
       // Remove search input and navigate to blank search (empty slug)
       env.document.querySelector("input")!.remove();
@@ -724,18 +726,21 @@ describe("PageTitleSync end-to-end recovery", () => {
     try {
       sync.start(parseTradeLocation(url), trades, url);
       await flushAsync();
-      assert.equal(env.document.title, "⚡ Temporalis - PoE 2 Trade");
+      assert.equal(env.document.title, "Temporalis - PoE 2 Trade");
+      assert.equal(sync.getCurrentLiveStatus().status, "connected");
 
       const btn = env.document.querySelector(".livesearch-btn")!;
       btn.className = "livesearch-btn error";
       btn.textContent = "Live Search Disconnected";
       env.notifyObservers(btn);
-      assert.equal(env.document.title, "⚠️ Temporalis - PoE 2 Trade");
+      assert.equal(env.document.title, "Temporalis - PoE 2 Trade");
+      assert.equal(sync.getCurrentLiveStatus().status, "disconnected");
 
       btn.className = "livesearch-btn active";
       btn.textContent = "Deactivate Live Search";
       env.notifyObservers(btn);
-      assert.equal(env.document.title, "⚡ Temporalis - PoE 2 Trade");
+      assert.equal(env.document.title, "Temporalis - PoE 2 Trade");
+      assert.equal(sync.getCurrentLiveStatus().status, "connected");
 
       // Replace <title> inside <head> and confirm headObserver re-attaches and enforces title
       const oldTitle = env.document.querySelector("title")!;
@@ -745,7 +750,7 @@ describe("PageTitleSync end-to-end recovery", () => {
       env.document.head.appendChild(newTitle);
       env.notifyObservers(env.document.head);
       await flushAsync(130);
-      assert.equal(env.document.title, "⚡ Temporalis - PoE 2 Trade");
+      assert.equal(env.document.title, "Temporalis - PoE 2 Trade");
     } finally {
       sync.stop();
       env.restore();
@@ -773,14 +778,14 @@ describe("PageTitleSync end-to-end recovery", () => {
     try {
       sync.start(parseTradeLocation(urlA), trades, urlA);
       await flushAsync();
-      assert.equal(env.document.title, "⚡ Headhunter - PoE 2 Trade");
+      assert.equal(env.document.title, "Headhunter - PoE 2 Trade");
 
       // Navigate to unbookmarked slugB, immediately followed by a superseding refresh (slugChanged omitted)
       env.setUrl(urlB);
       sync.updateContext(parseTradeLocation(urlB), trades, urlB);
       void sync.refresh();
       await flushAsync();
-      assert.equal(env.document.title, "⚡ Trade - Path of Exile");
+      assert.equal(env.document.title, "Trade - Path of Exile");
     } finally {
       env.window.removeEventListener("ptb:read-search-meta", onMetaReq);
       sync.stop();
